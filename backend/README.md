@@ -4,10 +4,10 @@ HTTP-сервис RAG Movie Picker: аккаунты, авторизация п�
 
 ## Текущее состояние
 
-Реализованы каркас сервиса, слой PostgreSQL и авторизация:
+Реализован сервис целиком:
 
 - конфигурация из окружения, JSON-логи, `request_id`, единый конверт ошибок, `/health` и `/ready`;
-- graceful shutdown, миграции `users`, `refresh_tokens`, `search_history`, `user_movies` и репозитории аккаунтов и refresh-токенов;
+- graceful shutdown, миграции `users`, `refresh_tokens`, `search_history`, `chats`, `user_movies` и репозитории аккаунтов и refresh-токенов;
 - Argon2id, access/refresh JWT, ротация refresh-токенов с отзывом семьи, проверка `Origin`, ограничение частоты через Redis или память;
 - gRPC-клиент RAG с дедлайном и `request_id` в metadata, кеш каталога на 5 минут, `GET /api/v1/catalog` и `GET /api/v1/movies/{movie_id}`;
 - подбор `POST /api/v1/recommendations` с валидацией фильтров по каталогу и снимком результата в `search_history`, история `GET/DELETE /api/v1/history`;
@@ -17,7 +17,21 @@ HTTP-сервис RAG Movie Picker: аккаунты, авторизация п�
 
 Каталог, карточки, подбор и первые записи в личные списки обращаются к Python RAG: при недоступном сервисе такие ручки отвечают 503 (каталог может отдаться из кеша), а вход продолжит работать. Фронтенд использует тот же origin, что и API.
 
-Документация по слоям: [auth.md](docs/auth.md), [database.md](docs/database.md), [caching.md](docs/caching.md), [cache.md](docs/cache.md) (кеш каталога), [rate-limiting.md](docs/rate-limiting.md), [api.md](docs/api.md).
+## Документация
+
+| Документ | Содержание |
+|---|---|
+| [architecture.md](docs/architecture.md) | слои, сборка, жизненный цикл, сценарии, данные |
+| [decisions.md](docs/decisions.md) | принятые решения и компромиссы в формате ADR |
+| [api.md](docs/api.md) | HTTP API: эндпоинты, ошибки, пагинация, идемпотентность |
+| [auth.md](docs/auth.md) | JWT, refresh-ротация, cookie, CSRF, лимиты |
+| [database.md](docs/database.md) | схема PostgreSQL, чаты, JSONB, транзакции, миграции |
+| [caching.md](docs/caching.md) | Redis, fallback, ключи и TTL |
+| [cache.md](docs/cache.md) | кеш каталога: ключ, формат, актуальность |
+| [rate-limiting.md](docs/rate-limiting.md) | лимиты, окна, клиентский IP, отказы |
+| [deploy/vps/README.md](../deploy/vps/README.md) | CI/CD и деплой на VPS |
+
+Если меняешь контракт или слой, сначала посмотри [architecture.md](docs/architecture.md) и [decisions.md](docs/decisions.md): возможно, решение уже описано и менять его нужно осознанно.
 
 ## Контракт RAG
 
@@ -45,7 +59,7 @@ backend/
 │   ├── config/                 # env → Config, валидация
 │   ├── platform/               # сквозные помощники (request id)
 │   ├── domain/
-│   │   ├── models/             # User, RefreshToken, Session
+│   │   ├── models/             # User, Session, Catalog, MovieCard, History, Chat, UserMovie
 │   │   ├── rules/              # доменные ошибки и валидация
 │   │   └── ports/              # контракты репозиториев, сервисов, кеша
 │   ├── infrastructure/
@@ -55,7 +69,7 @@ backend/
 │   │   └── services/           # auth, catalog, cleanup, history, recommendation, usermovies
 │   └── interfaces/http/
 │       ├── dto/                # JSON-контракты
-│       ├── handlers/           # health, auth, catalog, recommendation, history, user_movie
+│       ├── handlers/           # health, auth, catalog, recommendation, history, chats, user_movie
 │       └── server/             # http.Server и middleware
 ├── pkg/testutils/              # httptest-хелперы для тестов
 ├── docs/                       # детальная документация сервиса
