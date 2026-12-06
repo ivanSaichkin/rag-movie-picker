@@ -19,5 +19,6 @@ htmlcov/
 # Go backend
 bin/
 coverage.out
+coverage.html
 evaluation/results/
 evaluation/*.ipynb
