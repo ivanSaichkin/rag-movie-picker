@@ -12,6 +12,7 @@ import (
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/interfaces/http/dto"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/interfaces/http/handlers"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/interfaces/http/server/middleware"
+	platformmetrics "github.com/ivanSaichkin/rag-movie-picker/backend/internal/platform/metrics"
 )
 
 // Limiters holds the per-route rate limiting middleware. A nil limiter is
@@ -37,6 +38,7 @@ type Params struct {
 	AllowedOrigin       string
 	FrontendDir         string
 	RegistrationEnabled bool
+	Metrics             *platformmetrics.Metrics
 	Limiters            Limiters
 }
 
@@ -55,12 +57,15 @@ func New(params Params) *gin.Engine {
 	engine.RedirectTrailingSlash = false
 	engine.RedirectFixedPath = false
 
-	engine.Use(
+	chain := []gin.HandlerFunc{
 		middleware.RequestID(),
 		middleware.Logging(params.Logger),
-		middleware.Recovery(),
-		middleware.CheckOrigin(params.AllowedOrigin),
-	)
+	}
+	if params.Metrics != nil {
+		chain = append(chain, middleware.Metrics(params.Metrics))
+	}
+	chain = append(chain, middleware.Recovery(), middleware.CheckOrigin(params.AllowedOrigin))
+	engine.Use(chain...)
 
 	engine.NoRoute(func(c *gin.Context) {
 		dto.Abort(c, dto.CodeNotFound, "Ресурс не найден")

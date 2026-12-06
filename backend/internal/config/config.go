@@ -13,10 +13,11 @@ import (
 )
 
 const (
-	defaultHTTPAddr   = "127.0.0.1:8080"
-	defaultLogLevel   = slog.LevelInfo
-	defaultPGMaxConns = 10
-	maxPGMaxConns     = 100
+	defaultHTTPAddr    = "127.0.0.1:8080"
+	defaultMetricsAddr = ""
+	defaultLogLevel    = slog.LevelInfo
+	defaultPGMaxConns  = 10
+	maxPGMaxConns      = 100
 
 	defaultAllowedOrigin     = "http://127.0.0.1:8080"
 	defaultAccessTokenTTL    = 15 * time.Minute
@@ -79,6 +80,7 @@ type RedisConfig struct {
 // Config is the runtime configuration of the API service.
 type Config struct {
 	HTTPAddress            string
+	MetricsAddress         string
 	FrontendDir            string
 	LogLevel               slog.Level
 	DatabaseURL            string
@@ -102,6 +104,7 @@ type Config struct {
 func Load() (Config, error) {
 	cfg := Config{
 		HTTPAddress:            defaultHTTPAddr,
+		MetricsAddress:         defaultMetricsAddr,
 		LogLevel:               defaultLogLevel,
 		PostgresMaxConnections: defaultPGMaxConns,
 		AllowedOrigin:          defaultAllowedOrigin,
@@ -124,6 +127,9 @@ func Load() (Config, error) {
 	}
 
 	if err := loadHTTP(&cfg); err != nil {
+		return Config{}, err
+	}
+	if err := loadMetrics(&cfg); err != nil {
 		return Config{}, err
 	}
 	if err := loadDatabase(&cfg); err != nil {
@@ -162,6 +168,19 @@ func loadHTTP(cfg *Config) error {
 		return err
 	}
 	cfg.LogLevel = level
+	return nil
+}
+
+func loadMetrics(cfg *Config) error {
+	if raw, ok := os.LookupEnv("METRICS_ADDR"); ok {
+		cfg.MetricsAddress = strings.TrimSpace(raw)
+	}
+	if cfg.MetricsAddress == "" {
+		return nil
+	}
+	if err := validateAddr(cfg.MetricsAddress); err != nil {
+		return fmt.Errorf("METRICS_ADDR: %w", err)
+	}
 	return nil
 }
 

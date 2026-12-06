@@ -17,6 +17,7 @@ const (
 
 func TestLoadDefaults(t *testing.T) {
 	unsetenv(t, "HTTP_ADDR")
+	unsetenv(t, "METRICS_ADDR")
 	unsetenv(t, "LOG_LEVEL")
 	unsetenv(t, "PG_MAX_CONNS")
 	unsetenv(t, "ALLOWED_ORIGIN")
@@ -35,6 +36,9 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if cfg.HTTPAddress != "127.0.0.1:8080" {
 		t.Fatalf("HTTPAddress = %q, want 127.0.0.1:8080", cfg.HTTPAddress)
+	}
+	if cfg.MetricsAddress != "" {
+		t.Fatalf("MetricsAddress = %q, want disabled by default", cfg.MetricsAddress)
 	}
 	if cfg.LogLevel != slog.LevelInfo {
 		t.Fatalf("LogLevel = %v, want info", cfg.LogLevel)
@@ -435,4 +439,31 @@ func unsetenv(t *testing.T, key string) {
 			t.Fatalf("restore %s: %v", key, err)
 		}
 	})
+}
+
+func TestLoadMetricsAddress(t *testing.T) {
+	setRequired(t)
+
+	t.Setenv("METRICS_ADDR", "127.0.0.1:9191")
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.MetricsAddress != "127.0.0.1:9191" {
+		t.Fatalf("MetricsAddress = %q", cfg.MetricsAddress)
+	}
+
+	t.Setenv("METRICS_ADDR", "")
+	cfg, err = config.Load()
+	if err != nil {
+		t.Fatalf("Load() with disabled metrics error = %v", err)
+	}
+	if cfg.MetricsAddress != "" {
+		t.Fatalf("MetricsAddress = %q, want disabled", cfg.MetricsAddress)
+	}
+
+	t.Setenv("METRICS_ADDR", "not-an-address")
+	if _, err := config.Load(); err == nil {
+		t.Fatal("Load() with an invalid METRICS_ADDR must fail")
+	}
 }

@@ -47,9 +47,11 @@ func TestBackendEndToEnd(t *testing.T) {
 
 	ragAddress := startFakeRAG(t)
 	httpAddress := freeAddress(t)
+	metricsAddress := freeAddress(t)
 
 	cfg := config.Config{
 		HTTPAddress:            httpAddress,
+		MetricsAddress:         metricsAddress,
 		FrontendDir:            "../../../frontend",
 		LogLevel:               slog.LevelDebug,
 		DatabaseURL:            dsn,
@@ -89,6 +91,7 @@ func TestBackendEndToEnd(t *testing.T) {
 
 	baseURL := "http://" + httpAddress
 	waitForHealth(t, baseURL+"/health")
+	waitForMetrics(t, "http://"+metricsAddress+"/metrics")
 
 	jar, err := cookiejar.New(nil)
 	if err != nil {
@@ -514,6 +517,32 @@ func waitForHealth(t *testing.T, endpoint string) {
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("api did not become healthy: %v", err)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+func waitForMetrics(t *testing.T, endpoint string) {
+	t.Helper()
+
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		response, err := http.Get(endpoint)
+		if err == nil {
+			body, readErr := io.ReadAll(response.Body)
+			closeErr := response.Body.Close()
+			if readErr != nil {
+				t.Fatalf("read metrics response: %v", readErr)
+			}
+			if closeErr != nil {
+				t.Fatalf("close metrics response: %v", closeErr)
+			}
+			if response.StatusCode == http.StatusOK && strings.Contains(string(body), "movie_picker_db_pool_connections") {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("metrics endpoint did not become ready: %v", err)
 		}
 		time.Sleep(100 * time.Millisecond)
 	}

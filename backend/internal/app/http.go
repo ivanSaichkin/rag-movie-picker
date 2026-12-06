@@ -9,10 +9,11 @@ import (
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/interfaces/http/handlers"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/interfaces/http/server"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/interfaces/http/server/middleware"
+	platformmetrics "github.com/ivanSaichkin/rag-movie-picker/backend/internal/platform/metrics"
 )
 
 // newHTTPServer builds the handlers, the middleware chain and the HTTP server.
-func newHTTPServer(cfg config.Config, logger *slog.Logger, infra *infrastructure, appServices *services) *server.Server {
+func newHTTPServer(cfg config.Config, logger *slog.Logger, infra *infrastructure, appServices *services, appMetrics *platformmetrics.Metrics) *server.Server {
 	authHandler := handlers.NewAuthHandler(appServices.authenticationService, cfg.CookieSecure)
 	catalogHandler := handlers.NewCatalogHandler(appServices.catalogService)
 	recommendationHandler := handlers.NewRecommendationHandler(appServices.recommendationService)
@@ -33,6 +34,7 @@ func newHTTPServer(cfg config.Config, logger *slog.Logger, infra *infrastructure
 		AllowedOrigin:       cfg.AllowedOrigin,
 		FrontendDir:         cfg.FrontendDir,
 		RegistrationEnabled: cfg.RegistrationEnabled,
+		Metrics:             appMetrics,
 		Limiters: router.Limiters{
 			Login:    middleware.RateLimit(infra.cache, "login", cfg.RateLimit.AuthPerMinute, time.Minute),
 			Register: middleware.RateLimit(infra.cache, "register", cfg.RateLimit.RegisterPerHour, time.Hour),
@@ -42,4 +44,13 @@ func newHTTPServer(cfg config.Config, logger *slog.Logger, infra *infrastructure
 	})
 
 	return server.New(cfg.HTTPAddress, engine, logger)
+}
+
+// newMetricsServer starts a separate listener for Prometheus. It is optional:
+// an empty METRICS_ADDR disables it.
+func newMetricsServer(cfg config.Config, logger *slog.Logger, appMetrics *platformmetrics.Metrics) *server.Server {
+	if appMetrics == nil || cfg.MetricsAddress == "" {
+		return nil
+	}
+	return server.New(cfg.MetricsAddress, appMetrics.Handler(), logger)
 }
