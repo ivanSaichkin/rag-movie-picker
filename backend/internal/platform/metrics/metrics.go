@@ -51,7 +51,7 @@ func New() *Metrics {
 			Subsystem: "http",
 			Name:      "request_duration_seconds",
 			Help:      "HTTP request latency in seconds.",
-			Buckets:   []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10},
+			Buckets:   []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 15, 20, 30, 45, 60},
 		}, durationLabels),
 		HTTPInFlight: prometheus.NewGauge(prometheus.GaugeOpts{
 			Namespace: namespace,
@@ -77,7 +77,7 @@ func New() *Metrics {
 			Subsystem: "rag",
 			Name:      "request_duration_seconds",
 			Help:      "RAG gRPC call latency in seconds.",
-			Buckets:   []float64{0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30},
+			Buckets:   []float64{0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 15, 20, 30, 45, 60},
 		}, []string{"operation"}),
 	}
 

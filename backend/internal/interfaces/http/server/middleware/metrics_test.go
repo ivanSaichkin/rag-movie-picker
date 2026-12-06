@@ -60,3 +60,49 @@ func TestMetricsMarkUnmatchedRoutes(t *testing.T) {
 		t.Fatalf("unmatched request counter = %v, want 1", got)
 	}
 }
+
+func TestMetricsNormalizeUnknownMethod(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	appMetrics := platformmetrics.New()
+
+	engine := gin.New()
+	engine.Use(middleware.Metrics(appMetrics))
+
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequestWithContext(context.Background(), "FOO", "/unknown", nil)
+	engine.ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", recorder.Code)
+	}
+	got := testutil.ToFloat64(appMetrics.HTTPRequests.WithLabelValues("OTHER", "unmatched", "404"))
+	if got != 1 {
+		t.Fatalf("OTHER request counter = %v, want 1", got)
+	}
+}
+
+func TestMetricsRecordsRecoveryStatus(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	appMetrics := platformmetrics.New()
+
+	engine := gin.New()
+	// Metrics must be outside Recovery: its deferred observation runs after
+	// Recovery has written the final 500 status.
+	engine.Use(middleware.Metrics(appMetrics), middleware.Recovery())
+	engine.GET("/panic", func(*gin.Context) {
+		panic("boom")
+	})
+
+	recorder := httptest.NewRecorder()
+	engine.ServeHTTP(recorder, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/panic", nil))
+
+	if recorder.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", recorder.Code)
+	}
+	if got := testutil.ToFloat64(appMetrics.HTTPRequests.WithLabelValues(http.MethodGet, "/panic", "500")); got != 1 {
+		t.Fatalf("500 counter = %v, want 1", got)
+	}
+	if got := testutil.ToFloat64(appMetrics.HTTPRequests.WithLabelValues(http.MethodGet, "/panic", "200")); got != 0 {
+		t.Fatalf("200 counter = %v, want 0", got)
+	}
+}

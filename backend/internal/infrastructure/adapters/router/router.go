@@ -58,12 +58,11 @@ func New(params Params) *gin.Engine {
 	chain := []gin.HandlerFunc{
 		middleware.RequestID(),
 		middleware.Logging(params.Logger),
-		middleware.Recovery(),
 	}
 	if params.Metrics != nil {
 		chain = append(chain, middleware.Metrics(params.Metrics))
 	}
-	chain = append(chain, middleware.CheckOrigin(params.AllowedOrigin))
+	chain = append(chain, middleware.Recovery(), middleware.CheckOrigin(params.AllowedOrigin))
 	engine.Use(chain...)
 
 	engine.NoRoute(func(c *gin.Context) {

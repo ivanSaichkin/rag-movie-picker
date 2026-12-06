@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"net/http"
 	"strconv"
 	"time"
 
@@ -23,7 +24,7 @@ func Metrics(metrics *platformmetrics.Metrics) gin.HandlerFunc {
 			if route == "" {
 				route = "unmatched"
 			}
-			method := c.Request.Method
+			method := methodLabel(c.Request.Method)
 			status := strconv.Itoa(c.Writer.Status())
 			metrics.HTTPRequests.WithLabelValues(method, route, status).Inc()
 			metrics.HTTPDuration.WithLabelValues(method, route).Observe(time.Since(start).Seconds())
@@ -36,5 +37,24 @@ func Metrics(metrics *platformmetrics.Metrics) gin.HandlerFunc {
 		}()
 
 		c.Next()
+	}
+}
+
+// methodLabel bounds the method label to known HTTP methods. Arbitrary methods
+// are valid HTTP tokens and would otherwise create permanent metric series.
+func methodLabel(method string) string {
+	switch method {
+	case http.MethodGet,
+		http.MethodHead,
+		http.MethodPost,
+		http.MethodPut,
+		http.MethodPatch,
+		http.MethodDelete,
+		http.MethodConnect,
+		http.MethodOptions,
+		http.MethodTrace:
+		return method
+	default:
+		return "OTHER"
 	}
 }

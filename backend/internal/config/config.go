@@ -14,7 +14,7 @@ import (
 
 const (
 	defaultHTTPAddr    = "127.0.0.1:8080"
-	defaultMetricsAddr = "127.0.0.1:9090"
+	defaultMetricsAddr = ""
 	defaultLogLevel    = slog.LevelInfo
 	defaultPGMaxConns  = 10
 	maxPGMaxConns      = 100

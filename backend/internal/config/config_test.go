@@ -37,8 +37,8 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.HTTPAddress != "127.0.0.1:8080" {
 		t.Fatalf("HTTPAddress = %q, want 127.0.0.1:8080", cfg.HTTPAddress)
 	}
-	if cfg.MetricsAddress != "127.0.0.1:9090" {
-		t.Fatalf("MetricsAddress = %q, want 127.0.0.1:9090", cfg.MetricsAddress)
+	if cfg.MetricsAddress != "" {
+		t.Fatalf("MetricsAddress = %q, want disabled by default", cfg.MetricsAddress)
 	}
 	if cfg.LogLevel != slog.LevelInfo {
 		t.Fatalf("LogLevel = %v, want info", cfg.LogLevel)

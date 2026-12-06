@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync"
 
 	"golang.org/x/sync/errgroup"
 
@@ -66,11 +67,20 @@ func (a *App) Run(ctx context.Context) error {
 	group.Go(func() error {
 		return a.server.Run(groupCtx)
 	})
+
+	var metricsGroup sync.WaitGroup
 	if a.metricsServer != nil {
-		group.Go(func() error {
-			return a.metricsServer.Run(groupCtx)
-		})
+		metricsGroup.Add(1)
+		go func() {
+			defer metricsGroup.Done()
+			if err := a.metricsServer.Run(groupCtx); err != nil {
+				// Monitoring availability must not take the public API down.
+				a.logger.Error("metrics server stopped", "error", err)
+			}
+		}()
 	}
 
-	return group.Wait()
+	err := group.Wait()
+	metricsGroup.Wait()
+	return err
 }
