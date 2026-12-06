@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: movie-picker
+    orgId: 1
+    folder: Movie Picker
+    type: file
+    disableDeletion: true
+    editable: false
+    options:
+      path: /var/lib/grafana/dashboards
