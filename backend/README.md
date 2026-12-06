@@ -13,7 +13,9 @@ HTTP-сервис RAG Movie Picker: аккаунты, авторизация п�
 - подбор `POST /api/v1/recommendations` с валидацией фильтров по каталогу и снимком результата в `search_history`, история `GET/DELETE /api/v1/history`;
 - гостевой каталог и поиск через `/api/v1/guest`, с отключением LLM на сервере;
 - чаты владельца через `/api/v1/chats`, продолжение через поле `chat_id` в запросе подбора;
-- личные списки `GET/PUT/DELETE /api/v1/my/movies` со снимком карточки из RAG на первой записи.
+- личные списки `GET/PUT/DELETE /api/v1/my/movies` со снимком карточки из RAG на первой записи;
+- Prometheus-метрики на отдельном listener: HTTP, RAG, PostgreSQL pool, `go_*`/`process_*`;
+- monitoring-стек Prometheus + Grafana с авторизацией и доступом только через SSH-туннель.
 
 Каталог, карточки, подбор и первые записи в личные списки обращаются к Python RAG: при недоступном сервисе такие ручки отвечают 503 (каталог может отдаться из кеша), а вход продолжит работать. Фронтенд использует тот же origin, что и API.
 
@@ -21,8 +23,10 @@ HTTP-сервис RAG Movie Picker: аккаунты, авторизация п�
 
 | Документ | Содержание |
 |---|---|
-| [architecture.md](docs/architecture.md) | слои, сборка, жизненный цикл, сценарии, данные |
+| [architecture.md](docs/architecture.md) | слои, сборка, жизненный цикл, сценарии, данные, наблюдаемость |
 | [decisions.md](docs/decisions.md) | принятые решения и компромиссы в формате ADR |
+| [observability.md](docs/observability.md) | метрики, Prometheus, Grafana, доступ администратора |
+| [load-testing.md](docs/load-testing.md) | методика k6, API-only и полный путь, результаты и ограничения |
 | [api.md](docs/api.md) | HTTP API: эндпоинты, ошибки, пагинация, идемпотентность |
 | [auth.md](docs/auth.md) | JWT, refresh-ротация, cookie, CSRF, лимиты |
 | [database.md](docs/database.md) | схема PostgreSQL, чаты, JSONB, транзакции, миграции |
@@ -57,7 +61,7 @@ backend/
 ├── internal/
 │   ├── app/                    # точка сборки зависимостей и жизненный цикл
 │   ├── config/                 # env → Config, валидация
-│   ├── platform/               # сквозные помощники (request id)
+│   ├── platform/               # сквозные помощники (request id, metrics)
 │   ├── domain/
 │   │   ├── models/             # User, Session, Catalog, MovieCard, History, Chat, UserMovie
 │   │   ├── rules/              # доменные ошибки и валидация
@@ -73,6 +77,7 @@ backend/
 │       └── server/             # http.Server и middleware
 ├── pkg/testutils/              # httptest-хелперы для тестов
 ├── docs/                       # детальная документация сервиса
+├── test/                       # e2e
 ├── Makefile
 └── .golangci.yml
 ```
@@ -125,6 +130,8 @@ make test-e2e     # go test -tags=e2e ./test/e2e/
 make check              # go fmt, go vet, golangci-lint, тесты с -race
 make test-integration   # PostgreSQL в testcontainers, нужен Docker
 ```
+
+`make coverage` запускает unit + integration + e2e и печатает общее покрытие; полный прогон требует Docker.
 
 `make check` использует `golangci-lint` из `PATH`; нужна версия 2.15 или новее, собранная с Go 1.26+, иначе линтер откажется работать с `go 1.26.0` в `go.mod`. Версию можно передать явно: `make check GOLANGCI_LINT=/путь/к/golangci-lint`.
 

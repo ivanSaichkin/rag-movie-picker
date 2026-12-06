@@ -26,6 +26,7 @@
 - **Python** — подготовка запроса, BM25, эмбеддинги, поиск в Qdrant, выбор фильмов и объяснения через LLM.
 - **PostgreSQL** — единственный источник пользовательских данных; снимки истории и карточек хранятся в JSONB.
 - **Redis** — необязательная зависимость: лимиты и кеш каталога с fallback в память.
+- **Prometheus/Grafana** — отдельный локальный контур наблюдаемости; API отдаёт `/metrics` только на внутреннем listener.
 
 ## 2. Слои и зависимости
 
@@ -43,13 +44,14 @@ interfaces/http ──► domain/ports ◄── infrastructure
 |---|---|---|
 | `internal/interfaces/http/dto` | JSON-контракты, коды ошибок | не знает SQL и gRPC |
 | `internal/interfaces/http/handlers` | разбор запроса, вызов сервиса, ответ | не содержит бизнес-правил |
-| `internal/interfaces/http/server/middleware` | request id, логи, recovery, Origin, auth, лимиты | не ходит в БД |
+| `internal/interfaces/http/server/middleware` | request id, логи, recovery, Origin, auth, лимиты, HTTP-метрики | не ходит в БД |
 | `internal/domain/models` | доменные структуры | не содержит JSON-тегов хранения |
 | `internal/domain/rules` | валидация, ошибки, лимиты, переходы статусов | не знает HTTP и PostgreSQL |
 | `internal/domain/ports` | интерфейсы репозиториев, сервисов, кеша | не содержит реализаций |
 | `internal/infrastructure/persistence/postgres` | SQL, миграции, JSONB-кодеки, readiness | не знает HTTP DTO |
 | `internal/infrastructure/clients/ragclient` | gRPC-клиент RAG, deadline, `request_id`, маппинг ошибок | не знает HTTP |
 | `internal/infrastructure/services/*` | бизнес-сценарии: auth, catalog, recommendation, history, usermovies | не создаёт соединения |
+| `internal/platform/metrics` | реестр Prometheus, HTTP/RAG-метрики, handler | не содержит бизнес-логики и HTTP-маршрутов |
 | `internal/app` | единственное место сборки конкретных зависимостей | не содержит бизнес-логики |
 
 Правило: зависимости направлены внутрь, к `domain`. HTTP-слой не импортирует PostgreSQL, а сервисы не создают пулы, клиентов или Redis. Конкретные реализации выбираются в фабриках `internal/app`.
@@ -67,9 +69,10 @@ interfaces/http ──► domain/ports ◄── infrastructure
 
 - `newInfrastructure` — `pgxpool`, кеш (Redis + fallback или память), gRPC-соединение;
 - `newServices` — репозитории, Argon2id, JWT, auth/catalog/recommendation/history/usermovies, cleanup;
-- `newHTTPServer` — handlers, middleware, лимитеры, router, `http.Server`.
+- `newHTTPServer` — handlers, middleware, лимитеры, router, `http.Server`;
+- metrics listener — отдельный `http.Server`, включается только при непустом `METRICS_ADDR`.
 
-`app.Run` запускает HTTP-сервер и фоновую очистку refresh-токенов. При остановке сначала закрывается HTTP, затем RAG-соединение, кеш и пул PostgreSQL. Порядок важен: обработчики не должны использовать уже закрытый пул.
+`app.Run` запускает HTTP-сервер, фоновую очистку refresh-токенов и, если включён, metrics listener. Сбой metrics listener логируется, но **не отменяет** основной сервер: доступность API важнее наблюдаемости. При остановке сначала закрывается HTTP, затем RAG-соединение, кеш и пул PostgreSQL. Порядок важен: обработчики не должны использовать уже закрытый пул.
 
 ## 4. Сценарии
 
@@ -192,13 +195,42 @@ RAG-клиент переводит `NotFound` → `ErrNotFound`, `InvalidArgume
 - Redis опционален; при сбое `FallbackCache` уходит в память, лимитер работает fail-open;
 - подробности — в [caching.md](caching.md), [cache.md](cache.md), [rate-limiting.md](rate-limiting.md).
 
-## 8. Конфигурация и запуск
+## 8. Наблюдаемость
 
-Конфиг загружается один раз из переменных окружения и валидируется до открытия ресурсов. Обязательны `DATABASE_URL` и `JWT_SECRET` (≥32 символов). Остальные настройки имеют безопасные значения по умолчанию; `REDIS_ADDR` пуст — память; `REGISTRATION_ENABLED` по умолчанию `false`; `RAG_GRPC_ADDR` по умолчанию `127.0.0.1:50051`.
+### Метрики
+
+Метрики выключены по умолчанию. Явное включение:
+
+```text
+METRICS_ADDR=127.0.0.1:9090
+```
+
+Listener отдельный, не входит в основной router и не проксируется через Caddy. В Docker Compose API слушает `0.0.0.0:9090`, но наружу порт публикуется только на `127.0.0.1`.
+
+Метрики:
+
+- HTTP: запросы, latency histogram, in-flight, размер ответа;
+- RAG: запросы, latency, ограниченный `code`;
+- PostgreSQL: acquired/idle/total/max connections;
+- стандартные `go_*` и `process_*`.
+
+Labels ограничены: route — шаблон Gin, method — стандартный набор + `OTHER`, без `user_id`, query и email. Подробно — в [observability.md](observability.md).
+
+### Порядок middleware
+
+`Metrics` находится перед `Recovery`, поэтому паника учитывается как `500`, а не `200`. Это закреплено регрессионным тестом.
+
+### Prometheus/Grafana
+
+Стек — в [deploy/monitoring](../../deploy/monitoring); Grafana и Prometheus слушают localhost, доступ — через SSH-туннель. Grafana с авторизацией, anonymous/sign-up выключены. Для нагрузки и результатов — [load-testing.md](load-testing.md).
+
+## 9. Конфигурация и запуск
+
+Конфиг загружается один раз из переменных окружения и валидируется до открытия ресурсов. Обязательны `DATABASE_URL` и `JWT_SECRET` (≥32 символов). Остальные настройки имеют безопасные значения по умолчанию; `REDIS_ADDR` пуст — память; `REGISTRATION_ENABLED` по умолчанию `false`; `RAG_GRPC_ADDR` по умолчанию `127.0.0.1:50051`; `METRICS_ADDR` пуст — metrics listener выключен.
 
 Ошибка конфигурации завершает старт: сервис не должен работать в полунастроенном состоянии. Compose передаёт те же переменные через `.env`, а миграции выполняет отдельный сервис.
 
-## 9. Тесты и проверки
+## 10. Тесты и проверки
 
 | Уровень | Что проверяет |
 |---|---|
@@ -210,15 +242,24 @@ RAG-клиент переводит `NotFound` → `ErrNotFound`, `InvalidArgume
 
 Тесты с реальной БД отделены тегом `integration`, e2e — тегом `e2e`. Обычные unit-тесты не требуют Docker, сети и модели.
 
-## 10. Деплой
+Полное покрытие:
 
-Образ собирается в CI из `backend/Dockerfile` вместе с `frontend/` и пушится в GHCR. На сервере Compose скачивает образ, выполняет миграции и пересоздаёт API; Caddy завершает TLS, Python-рекомендер работает отдельно. Подробности и ограничения — в [deploy/vps/README.md](../../deploy/vps/README.md).
+```bash
+make coverage
+```
 
-## 11. Известные ограничения
+Даёт **87.3%** statements: unit + integration + e2e.
+
+## 11. Деплой
+
+Образ собирается в CI из `backend/Dockerfile` вместе с `frontend/` и пушится в GHCR. На сервере Compose скачивает образ, выполняет миграции и пересоздаёт API; Caddy завершает TLS, Python-рекомендер работает отдельно. Monitoring-стек запускается отдельным Compose-проектом и не трогает тома API/PostgreSQL/Qdrant. Подробности — в [deploy/vps/README.md](../../deploy/vps/README.md) и [observability.md](observability.md).
+
+## 12. Известные ограничения
 
 - access-токен не отзывается до истечения срока;
 - лимиты без Redis локальны для экземпляра;
 - снимки истории и карточек не обновляются автоматически;
-- нет Prometheus/OpenTelemetry и полноценного аудита;
+- нет tracing/OpenTelemetry и полноценного аудита;
+- при падении metrics listener API работает, но мониторинг слепнет: нужен алерт `up{job="movie-picker-api"} == 0`;
 - один экземпляр API — деплой с коротким простоем;
 - полный список компромиссов — в [decisions.md](decisions.md).
