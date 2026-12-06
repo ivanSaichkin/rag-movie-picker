@@ -1,10 +1,20 @@
-# Go-бэкенд
+# Go-бэкенд RAG Movie Picker
 
-HTTP-сервис RAG Movie Picker: аккаунты, авторизация по JWT, история поиска и личные списки в PostgreSQL, вызовы Python RAG по gRPC. Требования, архитектура, HTTP API и модель данных описаны в [корневом README](../README.md) — он остаётся единственным источником истины. Этот файл описывает только разработку сервиса.
+![Go backend CI](https://github.com/ivanSaichkin/rag-movie-picker/actions/workflows/backend-ci.yml/badge.svg)
+![Go 1.26](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)
+![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Redis 7](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)
+![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 
-## Текущее состояние
+HTTP API для подбора фильмов: аккаунты, JWT-авторизация, история, чаты и личные списки в PostgreSQL, вызовы Python RAG по gRPC, метрики и мониторинг.
 
-Реализован сервис целиком:
+`Go 1.26` · `gin` · `PostgreSQL 16` · `Redis 7` · `gRPC` · `Prometheus` · `Grafana` · `Docker`
+
+Требования и архитектура — в [корневом README](../README.md). Здесь — реализация, решения и эксплуатация сервиса.
+
+## Возможности
+
+Сервис реализует:
 
 - конфигурация из окружения, JSON-логи, `request_id`, единый конверт ошибок, `/health` и `/ready`;
 - graceful shutdown, миграции `users`, `refresh_tokens`, `search_history`, `chats`, `user_movies` и репозитории аккаунтов и refresh-токенов;
@@ -35,21 +45,17 @@ HTTP-сервис RAG Movie Picker: аккаунты, авторизация п�
 | [rate-limiting.md](docs/rate-limiting.md) | лимиты, окна, клиентский IP, отказы |
 | [deploy/vps/README.md](../deploy/vps/README.md) | CI/CD и деплой на VPS |
 
-Если меняешь контракт или слой, сначала посмотри [architecture.md](docs/architecture.md) и [decisions.md](docs/decisions.md): возможно, решение уже описано и менять его нужно осознанно.
-
 ## Контракт RAG
 
 Контракт — [proto/rag/v1/rag.proto](../proto/rag/v1/rag.proto), сгенерированные клиенты — в [pkg/ragapi](../pkg/ragapi). Бэкенд использует только `Recommend`, `GetMovie` и `GetCatalog`.
 
 `POST /api/v1/recommendations` передаёт в RAG поле `disable_llm` для отключения всех обращений к LLM в текущем запросе. Поле `generate_explanations` управляет отдельно финальным выбором.
 
-Новые возможности контракта на нашей стороне **не реализованы**:
+Бэкенд использует только `Recommend`, `GetMovie` и `GetCatalog`. Границы контракта:
 
-- `InspectRecommendation` не вызывается и не проксируется: RPC возвращает диагностику (сырые промпты, ответы LLM, кандидатов и тайминги), наружу её не отдаём;
+- `InspectRecommendation` не вызывается и не проксируется: RPC возвращает диагностику (сырые промпты, ответы LLM, кандидатов и тайминги), наружу она не отдаётся;
 - `RecommendRequest.candidate_limit` не передаётся: итоговое количество задаётся `limit`, пул кандидатов RAG считает по своей формуле;
 - `Catalog.max_candidates` не попадает в `GET /api/v1/catalog` и не участвует в валидации лимитов.
-
-Если понадобится UI-настройка пула кандидатов, это отдельная задача: пробросить поле, проверить его по `max_candidates` и расширить DTO каталога.
 
 ## Структура
 

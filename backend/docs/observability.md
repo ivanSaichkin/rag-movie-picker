@@ -107,7 +107,7 @@ deploy/monitoring/
 - память ограничена по 192 МБ на контейнер;
 - `restart: unless-stopped`.
 
-Обе версии выбраны как patched для затронутых CVE: [Grafana CVE-2025-4123](https://grafana.com/blog/grafana-security-release-high-severity-security-fix-for-cve-2025-4123/) и [Prometheus GHSA-8rm2-7qqf-34qm](https://github.com/prometheus/prometheus/security/advisories/GHSA-8rm2-7qqf-34qm). Теги зафиксированы; digest-пиннинг и сканирование образов остаются следующим шагом.
+Обе версии выбраны как patched для затронутых CVE: [Grafana CVE-2025-4123](https://grafana.com/blog/grafana-security-release-high-severity-security-fix-for-cve-2025-4123/) и [Prometheus GHSA-8rm2-7qqf-34qm](https://github.com/prometheus/prometheus/security/advisories/GHSA-8rm2-7qqf-34qm). Теги зафиксированы.
 
 ## 7. Доступ администратора
 
@@ -150,7 +150,7 @@ sum(rate(movie_picker_http_requests_total[5m]))
 
 Без `clamp_min`: при низком трафике он занижает долю ошибок (например, 50% превращает в 10%).
 
-Окно `[5m]` — это **среднее за 5 минут**, а не пиковый RPS. Для короткого нагрузочного теста (20–30 секунд) график покажет примерно в 10 раз меньше. Для теста нужно приблизить диапазон Grafana или использовать `$__rate_interval`/`irate(...[30s])`; k6 summary остаётся источником точного RPS.
+Окно `[5m]` — это **среднее за 5 минут**, а не пиковый RPS. Для короткого нагрузочного теста (20–30 секунд) график показывает примерно в 10 раз меньше. В таких прогонах используется приближённый диапазон Grafana или `$__rate_interval`/`irate(...[30s])`; k6 summary даёт точный RPS.
 
 ## 9. Эксплуатация
 
@@ -184,7 +184,7 @@ Prometheus target `movie-picker-api` должен быть `UP`.
 ## 10. Ограничения
 
 - метрики хранятся только в памяти процесса и Prometheus; долгосрочного хранилища нет;
-- при падении metrics listener API продолжает работать, но мониторинг слепнет — нужен алерт `up{job="movie-picker-api"} == 0`;
+- при падении metrics listener API продолжает работать, но мониторинг недоступен; эксплуатационный сигнал — `up{job="movie-picker-api"} == 0`;
 - Grafana OSS настроена на локальный вход; 2FA/SSO не настроены;
 - нет tracing и централизованных логов;
 - retention Prometheus ограничен размером и временем;
