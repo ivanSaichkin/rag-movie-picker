@@ -18,6 +18,7 @@ import (
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/infrastructure/services/history"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/infrastructure/services/recommendation"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/infrastructure/services/usermovies"
+	platformmetrics "github.com/ivanSaichkin/rag-movie-picker/backend/internal/platform/metrics"
 )
 
 // services is the application core: the readiness check, the business services
@@ -34,7 +35,7 @@ type services struct {
 }
 
 // newServices builds the repositories and services over the opened resources.
-func newServices(infra *infrastructure, cfg config.Config, logger *slog.Logger) (*services, error) {
+func newServices(infra *infrastructure, cfg config.Config, logger *slog.Logger, appMetrics *platformmetrics.Metrics) (*services, error) {
 	readinessCheck, err := postgres.NewReadinessCheck(infra.pool)
 	if err != nil {
 		return nil, fmt.Errorf("build readiness check: %w", err)
@@ -57,7 +58,11 @@ func newServices(infra *infrastructure, cfg config.Config, logger *slog.Logger) 
 		return nil, fmt.Errorf("build auth service: %w", err)
 	}
 
-	ragClient := ragclient.NewRAGClient(ragv1.NewRagServiceClient(infra.ragConnection), cfg.RAGTimeout)
+	baseRAGClient := ragclient.NewRAGClient(ragv1.NewRagServiceClient(infra.ragConnection), cfg.RAGTimeout)
+	var ragClient ports.RAGClient = baseRAGClient
+	if appMetrics != nil {
+		ragClient = ragclient.NewMeteredClient(baseRAGClient, appMetrics)
+	}
 	catalogService := catalog.NewService(ragClient, infra.cache, logger)
 	historyRepository := postgres.NewHistoryRepository(infra.pool)
 	userMovieRepository := postgres.NewUserMovieRepository(infra.pool)
