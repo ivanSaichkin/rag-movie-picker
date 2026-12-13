@@ -7,11 +7,12 @@
   <meta name="description" content="Найдите фильм под своё настроение в Movie Picker.">
   <title>Movie Picker</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=10">
-  <script type="module" src="./app.js?v=10"></script>
+  <link rel="stylesheet" href="./styles.css?v=18">
+  <script type="module" src="./app.js?v=18"></script>
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-compose" viewBox="0 0 24 24"><path d="M12 4H7a4 4 0 0 0-4 4v9a4 4 0 0 0 4 4h9a4 4 0 0 0 4-4v-5M18 3a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
     <symbol id="i-left" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
@@ -26,7 +27,9 @@
     <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M9 6.5c1-.4 2-.5 3-.5 6 0 9.5 6 9.5 6a16 16 0 0 1-2.5 3M15 17.5c-1 .4-2 .5-3 .5-6 0-9.5-6-9.5-6a16 16 0 0 1 3.2-3.6"/></symbol>
     <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4V4Z"/></symbol>
     <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="1.5"/><path d="M6 4v16m12-16v16M2 9h4m-4 6h4m12-6h4m-4 6h4"/></symbol>
-    <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m-3-12h0m0 4h0"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20.5 11.5a8.6 8.6 0 0 1-12.1 7.9L3 21l1.5-5A8.6 8.6 0 1 1 20.5 11.5Z"/></symbol>
+    <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="2.75" y="3.75" width="18.5" height="16.5" rx="3.5"/><path d="M9 4v16"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
     <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
     <symbol id="i-like" viewBox="0 0 24 24"><path d="M8 10V6l3-4c1 0 2 1 2 2v4h5a2 2 0 0 1 2 2.5l-1.5 7A2 2 0 0 1 16.5 19H8M4 10h4v10H4z"/></symbol>
     <symbol id="i-dislike" viewBox="0 0 24 24"><path d="M8 14v4l3 4c1 0 2-1 2-2v-4h5a2 2 0 0 0 2-2.5l-1.5-7A2 2 0 0 0 16.5 5H8M4 4h4v10H4z"/></symbol>
@@ -39,19 +42,29 @@
     <aside class="sidebar" id="desktop-sidebar" aria-label="Чаты">
       <div class="sidebar-header" id="sidebar-header">
         <a class="brand" href="./" aria-label="Movie Picker — новый чат">movie picker</a>
-        <button class="button new-chat" id="new-chat" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Новый чат</button>
+        <button class="button new-chat" id="new-chat" type="button"><svg class="icon" aria-hidden="true"><use href="#i-compose"/></svg>Новый чат</button>
         <button class="button icon-button chats-toggle" id="chats-toggle" type="button" aria-label="Открыть историю чатов" aria-expanded="false" aria-controls="chat-drawer"><svg class="icon" aria-hidden="true"><use href="#i-sidebar"/></svg></button>
       </div>
       <div class="chat-scrim" id="chat-scrim" aria-hidden="true"></div>
       <div class="chat-drawer" id="chat-drawer">
         <header class="chat-drawer-header">
-          <h2 id="chat-drawer-title">Чаты</h2>
+          <h2 id="chat-drawer-title">История чатов</h2>
           <button class="button icon-button" id="chats-close" type="button" aria-label="Закрыть историю чатов"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
         </header>
         <nav class="chat-nav" id="chat-nav" aria-label="История чатов">
-          <p class="sidebar-note" id="chats-note">Гостевые чаты доступны до перезагрузки страницы.</p>
+          <p class="sidebar-note" id="chats-note">Гостевые чаты исчезнут при обновлении страницы. Войдите, чтобы сохранить историю.</p>
           <ul class="chat-list" id="chat-list"></ul>
         </nav>
+        <div class="account-slot" id="account-slot">
+          <button class="nav-link sign-in" id="auth-open" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span>Войти</span></button>
+          <details class="popover profile" id="profile" hidden>
+            <summary class="button icon-button profile-button" aria-label="Профиль"><span id="account-initial" aria-hidden="true"></span><span class="profile-name">Профиль</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+            <div class="popover-panel profile-panel">
+              <p class="account-email" id="account-email"></p>
+              <button class="menu-button" id="auth-logout" type="button">Выйти</button>
+            </div>
+          </details>
+        </div>
       </div>
     </aside>
 
@@ -59,32 +72,25 @@
       <header class="workspace-header" id="workspace-header">
         <div class="workspace-leading">
           <button class="button icon-button sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Свернуть историю чатов" title="Свернуть историю чатов" aria-expanded="true" aria-controls="desktop-sidebar"><svg class="icon" aria-hidden="true"><use href="#i-sidebar"/></svg></button>
-          <button class="button icon-button header-new-chat" id="header-new-chat" type="button" aria-label="Новый чат" title="Новый чат"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+          <button class="button icon-button header-new-chat" id="header-new-chat" type="button" aria-label="Новый чат" title="Новый чат"><svg class="icon" aria-hidden="true"><use href="#i-compose"/></svg></button>
           <h1 id="workspace-title">Киноархив</h1>
         </div>
         <div class="workspace-nav">
-          <span id="mobile-theme-slot"></span>
+          <button class="button icon-button theme-toggle" id="theme-toggle" type="button" aria-label="Включить светлую тему"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg></button>
           <button id="my-movies" class="nav-link" type="button" aria-pressed="false" hidden>Мои фильмы</button>
-          <button class="nav-link sign-in" id="auth-open" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>Войти</button>
-          <details class="popover profile" id="profile" hidden>
-            <summary class="button icon-button profile-button" aria-label="Профиль"><span id="account-initial" aria-hidden="true"></span></summary>
-            <div class="popover-panel profile-panel">
-              <p class="account-email" id="account-email"></p>
-              <button class="menu-button" id="auth-logout" type="button">Выйти</button>
-            </div>
-          </details>
+
         </div>
       </header>
 
       <div class="chat-stage" id="chat-stage">
         <section class="welcome" id="welcome" aria-labelledby="welcome-title">
-          <svg class="icon welcome-film" aria-hidden="true"><use href="#i-film"/></svg>
-          <h2 id="welcome-title">Что хочется посмотреть?</h2>
-          <p id="welcome-note">Ищите фильмы без входа. Войдите, чтобы сохранять чаты и получать пояснения.</p>
+          <div class="welcome-film" aria-hidden="true"><svg class="icon"><use href="#i-film"/></svg></div>
+          <h2 id="welcome-title">Что хочется <em>посмотреть?</em></h2>
+          <p id="welcome-note">Опишите настроение или выберите идею для вечера.</p>
           <div class="suggestions" id="suggestions">
-            <button class="button" type="button" data-prompt="Фантастика про космос и приключения">Космос и приключения</button>
-            <button class="button" type="button" data-prompt="Добрый и уютный фильм для спокойного вечера">Что-нибудь уютное</button>
-            <button class="button" type="button" data-prompt="Захватывающий детектив с неожиданной развязкой">Детектив с неожиданной развязкой</button>
+            <button class="button" type="button" data-prompt="Фантастика про космос и приключения"><svg class="icon" aria-hidden="true"><path d="M5 15a8 8 0 1 1 14 0A8 8 0 0 1 5 15M4 13C-6 23 25 12 22 6Q21 5 19 6"/></svg>В космос</button>
+            <button class="button" type="button" data-prompt="Добрый и уютный фильм для спокойного вечера"><svg class="icon" aria-hidden="true"><path d="M3 9h14v5a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 10h2a3 3 0 0 1-2 6M8 3v2m4-2v2"/></svg>Уютный вечер</button>
+            <button class="button" type="button" data-prompt="Захватывающий детектив с неожиданной развязкой"><svg class="icon" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>Лихой детектив</button>
           </div>
         </section>
         <div class="messages" id="messages"></div>
@@ -117,52 +123,44 @@
           <form class="composer" id="chat-form" novalidate>
             <div class="composer-input">
               <label class="sr-only" for="query">Что хочется посмотреть?</label>
-              <textarea id="query" name="query" rows="1" maxlength="1000" placeholder="Что хочется посмотреть?" required></textarea>
-              <button class="button primary-button icon-button send-button" id="send-button" type="submit" aria-label="Подобрать фильмы" disabled><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
+              <textarea id="query" name="query" rows="1" maxlength="1000" placeholder="О чём будет фильм?" required></textarea>
             </div>
             <div class="filter-bar" aria-label="Фильтры подбора">
-              <details class="popover filter-popover" data-filter="genre">
-                <summary class="button filter-toggle"><span id="genre-label">Жанры</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
-                <div class="popover-panel filter-panel genre-panel">
+              <button type="button" class="button filter-toggle" id="filters-toggle" aria-haspopup="dialog" aria-controls="filters">
+                  <svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>
+                  Фильтры <span id="filter-count" hidden></span>
+              </button>
+              <dialog class="filter-panel" id="filters" aria-labelledby="filters-title">
+                <header class="filter-heading">
+                  <h2 id="filters-title">Фильтры</h2>
+                  <button class="button icon-button" type="button" id="dismiss-filters" aria-label="Закрыть фильтры" autofocus><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+                </header>
+                <div class="filter-body">
                   <fieldset>
                     <legend>Жанры</legend>
                     <div class="genre-options" id="genre-options"><p class="muted">Загружаем жанры…</p></div>
                   </fieldset>
-                </div>
-              </details>
-              <details class="popover filter-popover" data-filter="year">
-                <summary class="button filter-toggle"><span id="year-label">Годы</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
-                <div class="popover-panel filter-panel">
                   <fieldset>
                     <legend>Годы выхода</legend>
                     <div class="year-fields">
-                      <label for="year-from">Год от<input id="year-from" name="year_from" type="number" min="1800" max="3000" inputmode="numeric"></label>
-                      <label for="year-to">Год до<input id="year-to" name="year_to" type="number" min="1800" max="3000" inputmode="numeric"></label>
+                    <label>От<input id="year-from" name="year_from" type="number" min="1800" max="3000" inputmode="numeric" placeholder="Любой"></label>
+                    <label>До<input id="year-to" name="year_to" type="number" min="1800" max="3000" inputmode="numeric" placeholder="Любой"></label>
                     </div>
                   </fieldset>
+                  <fieldset>
+                    <legend>Результаты</legend>
+                    <div class="year-fields">
+                    <label>Рейтинг от<input id="rating" name="rating" type="number" min="0" max="10" step="any" inputmode="decimal" placeholder="TMDB"></label>
+                    <label>Макс. фильмов<input id="result-count" name="limit" type="number" min="1" max="50" value="10" inputmode="numeric" required></label>
+                    </div>
+                  </fieldset>
+                  <label id="strategy-filter" hidden>Способ поиска<select id="strategy" name="strategy"></select></label>
                 </div>
-              </details>
-              <details class="popover filter-popover" data-filter="rating">
-                <summary class="button filter-toggle"><span id="rating-label">Рейтинг</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
-                <div class="popover-panel filter-panel">
-                  <label for="rating">Минимальный рейтинг TMDB</label>
-                  <input id="rating" name="rating" type="number" min="0" max="10" step="any" inputmode="decimal" placeholder="Любой">
+                <div class="filter-actions">
+                    <button class="button" type="button" id="reset-filters">Сбросить</button>
+                    <button class="button primary-button" type="button" id="close-filters">Готово</button>
                 </div>
-              </details>
-              <details class="popover filter-popover" data-filter="limit">
-                <summary class="button filter-toggle"><span id="count-label">До 10</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
-                <div class="popover-panel filter-panel">
-                  <label for="result-count">Количество фильмов</label>
-                  <input id="result-count" name="limit" type="number" min="1" max="50" value="10" inputmode="numeric" required>
-                </div>
-              </details>
-              <details class="popover filter-popover strategy-popover" id="strategy-filter" hidden>
-                <summary class="button filter-toggle"><span id="strategy-label">Поиск</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
-                <div class="popover-panel filter-panel">
-                  <label for="strategy">Способ поиска</label>
-                  <select id="strategy" name="strategy"></select>
-                </div>
-              </details>
+              </dialog>
               <details class="popover mode-popover">
                 <summary class="button filter-toggle mode-toggle" id="mode-toggle"><span id="mode-label">Без LLM</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
                 <div class="popover-panel mode-panel">
@@ -173,10 +171,10 @@
                   </fieldset>
                 </div>
               </details>
+              <button class="button primary-button icon-button send-button" id="send-button" type="submit" aria-label="Подобрать фильмы" disabled><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
             </div>
           </form>
         </div>
-        <button class="button icon-button theme-toggle" id="theme-toggle" type="button" aria-label="Включить светлую тему"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg></button>
         <p class="form-error dock-error" id="form-error" role="alert" hidden></p>
       </div>
     </main>
@@ -213,6 +211,15 @@
       <button class="button" id="remove-cancel" type="submit" value="cancel" autofocus>Отмена</button>
       <button class="button primary-button" id="remove-confirm" type="submit" value="remove">Убрать</button>
     </form>
+  </dialog>
+  <dialog id="poster-view" aria-labelledby="poster-name">
+    <div class="poster-preview" id="poster-preview"></div>
+    <div class="poster-caption">
+      <h2 id="poster-name"></h2>
+      <button type="button" class="button icon-button" id="poster-close" aria-label="Закрыть постер" autofocus>
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
   </dialog>
   <div class="sr-only" id="status" role="status"></div>
   <noscript><p class="noscript-notice">Для работы Movie Picker включите JavaScript.</p></noscript>

@@ -22,7 +22,7 @@ const dom = {
   collectionDetail: $('#collection-detail'),
   collectionFeedback: $('#collection-feedback'), pagination: $('#collection-pagination'),
   previousPage: $('#collection-prev'), nextPage: $('#collection-next'), status: $('#status'),
-  theme: $('#theme-toggle'), mobileThemeSlot: $('#mobile-theme-slot'),
+  theme: $('#theme-toggle'),
 };
 const mobileLayout = matchMedia('(max-width: 720px)');
 
@@ -124,18 +124,25 @@ function createChat() {
   return { id: null, loaded: true, loading: false, title: '', date: null, draft: '', scroll: 0, pending: false, transcript: element('div', 'transcript') };
 }
 
+const chatClock = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
+const chatDay = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' });
+
 function renderChatList() {
+  const today = new Date().toDateString();
   dom.chatList.replaceChildren();
   dom.chatsNote.hidden = chats.length > 0;
   dom.chatsNote.textContent = account
     ? 'Здесь появятся ваши сохранённые чаты.'
-    : 'Гостевые чаты доступны до перезагрузки страницы.';
+    : 'Гостевые чаты исчезнут при обновлении страницы. Войдите, чтобы сохранить историю.';
   for (const chat of chats) {
     const item = element('li');
     const tab = button('', 'chat-link');
-    const time = element('time', '', formatDate.format(chat.date));
+    const stamp = chat.date.toDateString() === today ? chatClock : chatDay;
+    const time = element('time', '', stamp.format(chat.date));
+    time.setAttribute('aria-label', formatDate.format(chat.date));
+    tab.title = chat.title + ' · ' + formatDate.format(chat.date);
     time.dateTime = chat.date.toISOString();
-    tab.append(element('span', 'chat-name', chat.title), time);
+    tab.append(icon('chat'), element('span', 'chat-name', chat.title), time);
     if (!collectionOpen && activeChat === chat) tab.setAttribute('aria-current', 'true');
     tab.addEventListener('click', () => switchChat(chat, { focus: !mobileLayout.matches }));
     item.append(tab);
@@ -259,15 +266,23 @@ function readFilters() {
   };
 }
 
+function defaultStrategy() {
+  const options = catalog?.available_strategies || [];
+  return options.includes(catalog?.default_strategy) ? catalog.default_strategy : options[0] || '';
+}
+
 function showFilterLabels() {
   const filters = readFilters();
-  $('#genre-label').textContent = filters.genre_ids.length ? 'Жанры · ' + filters.genre_ids.length : 'Жанры';
-  $('#year-label').textContent = filters.year_from && filters.year_to
-    ? filters.year_from + '–' + filters.year_to
-    : filters.year_from ? 'От ' + filters.year_from : filters.year_to ? 'До ' + filters.year_to : 'Годы';
-  $('#rating-label').textContent = filters.min_rating ? 'Рейтинг ' + formatNumber.format(filters.min_rating) + '+' : 'Рейтинг';
-  $('#count-label').textContent = dom.limit.value ? 'До ' + dom.limit.value : 'Лимит';
-  $('#strategy-label').textContent = 'Поиск';
+  const selected = [
+    filters.genre_ids.length,
+    filters.year_from !== null || filters.year_to !== null,
+    filters.min_rating !== null,
+    dom.limit.value !== dom.limit.defaultValue,
+    dom.strategy.value && dom.strategy.value !== defaultStrategy(),
+  ].filter(Boolean).length;
+  const count = $('#filter-count');
+  count.hidden = !selected;
+  count.textContent = String(selected);
   $('#mode-label').textContent = dom.composer.elements.llm.value === 'on' ? 'С LLM' : 'Без LLM';
 }
 
@@ -303,7 +318,7 @@ function showCatalog(data) {
     option.value = name;
     dom.strategy.append(option);
   }
-  if (strategies.includes(data?.default_strategy)) dom.strategy.value = data.default_strategy;
+  dom.strategy.value = defaultStrategy();
   $('#strategy-filter').hidden = strategies.length < 2;
   showFilterLabels();
 }
@@ -339,9 +354,8 @@ function validateFilters() {
   dom.yearTo.setCustomValidity(reversed ? 'Конечный год должен быть не меньше начального.' : '');
   const invalid = [dom.yearFrom, dom.yearTo, dom.rating, dom.limit].find((input) => !input.validity.valid);
   if (!invalid) return true;
-  const popover = invalid.closest('.popover');
-  hidePopovers(popover);
-  popover.open = true;
+  openFilters();
+  invalid.focus();
   invalid.reportValidity();
   return false;
 }
@@ -371,6 +385,7 @@ function setAccount(user, { keepGuestDraft = false, restoreId = null } = {}) {
   dom.collectionDetail.replaceChildren();
   dom.collectionFeedback.replaceChildren();
   dom.pagination.hidden = true;
+  dom.profile.open = false;
   dom.profile.hidden = !user;
   dom.authOpen.hidden = Boolean(user);
   dom.collectionLink.hidden = !user;
@@ -378,7 +393,7 @@ function setAccount(user, { keepGuestDraft = false, restoreId = null } = {}) {
   $('#account-initial').textContent = user?.email?.charAt(0).toUpperCase() || '';
   dom.welcomeNote.textContent = user
     ? 'Расскажите о сюжете, настроении или жанре.'
-    : 'Ищите фильмы без входа. Войдите, чтобы сохранять чаты и получать пояснения.';
+    : 'Опишите настроение или выберите идею для вечера.';
   $('input[name=llm][value=on]').closest('label').querySelector('small').textContent = user ? 'Отбор и пояснения' : 'Доступно после входа';
   const freshChat = createChat();
   freshChat.draft = guestDraft;
@@ -413,6 +428,7 @@ function authFieldError(input, message = '') {
 
 function openAuth({ afterSubmit = false, message = '' } = {}) {
   if (authBusy || dom.auth.open) return;
+  setMobileChats(false);
   authAfterSubmit = afterSubmit;
   dom.authPassword.value = '';
   setPasswordVisible(false);
@@ -531,17 +547,43 @@ function dvdCase(movie, className, usedScenes) {
   fallback.prepend(element('span', 'dvd-cover-title', movie.title));
   front.append(fallback, element('span', 'dvd-poster'));
   const spine = element('span', 'dvd-case-spine');
-  spine.append(element('span', 'dvd-spine-title', movie.title));
+  const label = element('span', 'tape-label');
+  label.append(element('span', 'tape-format', 'VHS'), element('span', 'dvd-spine-title', movie.title));
+  if (movie.year) label.append(element('span', 'tape-year', String(movie.year)));
+  spine.append(label);
   body.append(front, spine);
   card.append(body);
   return card;
 }
 
+const posterView = $('#poster-view');
+const posterPreview = $('#poster-preview');
+
+function openPoster(card) {
+  const position = getComputedStyle(card).getPropertyValue('--poster-position');
+  const artwork = position ? element('span', 'dvd-poster') : $('.archive-frame', card).cloneNode(true);
+  if (position) artwork.style.setProperty('--poster-position', position);
+  artwork.setAttribute('aria-hidden', 'true');
+  posterPreview.replaceChildren(artwork);
+  $('#poster-name').textContent = card.title;
+  posterView.showModal();
+}
+
+$('#poster-close').addEventListener('click', () => posterView.close());
+posterView.addEventListener('click', event => {
+  if (event.target === posterView || posterPreview.contains(event.target)) posterView.close();
+});
+posterView.addEventListener('close', () => posterPreview.replaceChildren());
+
 function bindCaseSelection(card, select) {
+  card.setAttribute('aria-haspopup', 'dialog');
   card.addEventListener('pointermove', (event) => {
     if (event.pointerType === 'mouse' && !event.buttons) select(false);
   });
-  card.addEventListener('click', () => select(true));
+  card.addEventListener('click', () => {
+    if (card.getAttribute('aria-pressed') === 'true') openPoster(card);
+    else select(true);
+  });
 }
 
 function revealCase(shelf, card) {
@@ -1115,8 +1157,19 @@ function initTheme() {
 
 function initSidebar() {
   const storageKey = 'movie-picker-sidebar-collapsed';
+  const slot = $('#account-slot');
+  function placeAccount() {
+    const compact = !mobileLayout.matches && dom.shell.classList.contains('sidebar-collapsed');
+    const target = compact ? $('.workspace-nav') : dom.chatDrawer;
+    if (slot.parentNode !== target) {
+      dom.profile.open = false;
+      target.append(slot);
+    }
+  }
+  mobileLayout.addEventListener('change', placeAccount);
   function render(collapsed) {
     dom.shell.classList.toggle('sidebar-collapsed', collapsed);
+    placeAccount();
     dom.sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
     const label = collapsed ? 'Показать историю чатов' : 'Свернуть историю чатов';
     dom.sidebarToggle.setAttribute('aria-label', label);
@@ -1212,10 +1265,8 @@ function initMobileLayout() {
     if (!frame) frame = requestAnimationFrame(measure);
   }
   function moveControls() {
-    const themeFocused = document.activeElement === dom.theme;
     if (mobileLayout.matches) {
       const focusWasInDrawer = dom.chatDrawer.contains(document.activeElement);
-      dom.mobileThemeSlot.append(dom.theme);
       dom.chatDrawer.inert = !dom.shell.classList.contains('chats-open');
       if (focusWasInDrawer && dom.chatDrawer.inert) dom.chatsToggle.focus({ preventScroll: true });
     } else {
@@ -1223,9 +1274,7 @@ function initMobileLayout() {
       setMobileChats(false, { restoreFocus: false });
       dom.chatDrawer.inert = false;
       if (focusWasInDrawer) dom.sidebarToggle.focus({ preventScroll: true });
-      dom.dock.insertBefore(dom.theme, dom.error);
     }
-    if (themeFocused) dom.theme.focus({ preventScroll: true });
     schedule();
   }
 
@@ -1238,6 +1287,40 @@ function initMobileLayout() {
   moveControls();
   initChatGestures();
 }
+
+const filterDrawer = $('#filters');
+function openFilters() {
+  hidePopovers();
+  if (!filterDrawer.open) filterDrawer.showModal();
+}
+$('#filters-toggle').addEventListener('click', openFilters);
+$('#dismiss-filters').addEventListener('click', () => filterDrawer.close());
+filterDrawer.addEventListener('click', event => {
+  if (event.target === filterDrawer && event.clientX < filterDrawer.getBoundingClientRect().left) {
+    filterDrawer.close();
+  }
+});
+filterDrawer.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && event.target.matches('input[type="number"]')) {
+    event.preventDefault();
+    $('#close-filters').click();
+  }
+});
+
+$('#reset-filters').addEventListener('click', () => {
+  for (const box of dom.genres.querySelectorAll('input')) box.checked = false;
+  dom.yearFrom.value = dom.yearTo.value = dom.rating.value = '';
+  dom.yearTo.setCustomValidity('');
+  limitEdited = false;
+  dom.limit.value = dom.limit.defaultValue;
+  dom.strategy.value = defaultStrategy();
+  showFilterLabels();
+});
+$('#close-filters').addEventListener('click', () => {
+  if (!validateFilters()) return;
+  filterDrawer.close();
+  $('#filters-toggle').focus({ preventScroll: true });
+});
 
 dom.composer.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -1289,7 +1372,7 @@ dom.chatsClose.addEventListener('click', () => setMobileChats(false));
 dom.chatScrim.addEventListener('click', () => setMobileChats(false));
 dom.chatDrawer.addEventListener('keydown', (event) => {
   if (event.key !== 'Tab' || !dom.shell.classList.contains('chats-open')) return;
-  const buttons = [...dom.chatDrawer.querySelectorAll('button:not(:disabled)')].filter((button) => button.getClientRects().length);
+  const buttons = [...dom.chatDrawer.querySelectorAll('button:not(:disabled), summary')].filter((button) => button.getClientRects().length);
   const boundary = buttons[event.shiftKey ? 0 : buttons.length - 1];
   if (event.target !== boundary) return;
   event.preventDefault();
