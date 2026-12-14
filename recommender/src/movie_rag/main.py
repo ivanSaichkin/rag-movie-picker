@@ -20,6 +20,7 @@ from movie_rag.indexing import import_index, read_manifest, verify_index
 from movie_rag.movie_titles import MovieTitles
 from movie_rag.query import prepare_query
 from movie_rag.ranking.llm_ranker import LLMRanker
+from movie_rag.ranking.mood import MoodIndex, MoodProvider
 from movie_rag.ranking.ratings import rating_features
 from movie_rag.ranking.weighted import FeatureProvider
 from movie_rag.recommender import Recommender
@@ -82,6 +83,16 @@ def build_handler(
         e5_weight=search.rrf_e5_weight,
     )
     features: dict[str, FeatureProvider] = {}
+    if search.rerank and search.mood_weight:
+        if dense is None:
+            raise ValueError("Mood ranking requires an E5 index")
+        features["mood"] = MoodProvider(
+            settings.index.state_dir / "mood-v1.npz",
+            MoodIndex.from_manifest(manifest),
+            dense,
+            weight=search.mood_weight,
+            standardize=search.mood_standardize,
+        )
     if search.rerank and (search.quality_weight or search.popularity_weight):
         features.update(rating_features(search, settings.index.dataset_path, manifest["dataset_sha256"]))
     recommender = Recommender(

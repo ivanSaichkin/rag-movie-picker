@@ -70,6 +70,8 @@ class MoodProvider:
             for key, expected in index.metadata().items():
                 if key not in data or data[key].item() != expected:
                     raise ValueError(f"Incompatible mood {key}")
+            if not {"ids", "axes", "profiles"}.issubset(data.files):
+                raise ValueError("Incomplete mood index")
             self.ids, self.axes, profiles = data["ids"], data["axes"], data["profiles"]
         if (
             self.ids.shape != (index.count,)
