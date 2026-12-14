@@ -7,6 +7,12 @@ batch_size = 512
 [search]
 query_preparer = false
 genre_preferences = false
+exclusions = false
+movie_titles = false
+rerank = false
+retrieval_weight = 1.0
+genre_weight = 0.35
+exclusion_weight = 0.2
 default_strategy = "hybrid"
 default_results = 10
 max_results = 50

@@ -62,6 +62,29 @@ message Catalog {
 }
 
 message DiagnosticCandidate { Movie movie = 1; double score = 2; }
+message CandidateScore {
+  int64 movie_id = 1;
+  uint32 input_rank = 2;
+  map<string, double> features = 3;
+  double final_score = 4;
+  optional int64 supplemental_genre = 5;
+  repeated int64 matched_genres = 6;
+  optional uint32 bm25_rank = 7;
+  optional double bm25_score = 8;
+  optional uint32 e5_rank = 9;
+  optional double e5_score = 10;
+  optional double rrf_score = 11;
+}
+message GenreGroup { repeated int64 ids = 1; }
+message RankingTrace {
+  string version = 1;
+  map<string, double> weights = 2;
+  repeated CandidateScore pool = 3;
+  repeated GenreGroup genre_groups = 4;
+  uint32 rrf_k = 5;
+  double bm25_weight = 6;
+  double e5_weight = 7;
+}
 message LLMAttempt {
   uint32 attempt = 1;
   double elapsed_ms = 2;
@@ -85,6 +108,7 @@ message RequestDiagnostics {
   repeated int64 llm_candidate_ids = 3;
   repeated LLMCallTrace llm_calls = 4;
   map<string, double> timings_ms = 5;
+  RankingTrace ranking = 6;
 }
 message RecommendationInspection {
   RecommendResponse response = 1;

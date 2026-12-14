@@ -17,6 +17,7 @@ from movie_rag.encoders.bm25 import BM25Encoder, BM25State
 from movie_rag.encoders.bm25_tokenizer import BM25Tokenizer
 from movie_rag.encoders.e5 import E5Encoder
 from movie_rag.indexing import import_index, read_manifest, verify_index
+from movie_rag.movie_titles import MovieTitles
 from movie_rag.query import prepare_query
 from movie_rag.ranking.llm_ranker import LLMRanker
 from movie_rag.recommender import Recommender
@@ -64,8 +65,19 @@ def build_handler(
         max_results=search.max_results,
         max_candidates=search.max_candidates,
     )
+    titles = (
+        MovieTitles.from_csv(settings.index.dataset_path, dataset_sha256=manifest["dataset_sha256"])
+        if search.movie_titles
+        else None
+    )
     pipeline = RetrievalPipeline(
-        sparse, dense, store, rrf_k=search.rrf_k, bm25_weight=search.rrf_bm25_weight, e5_weight=search.rrf_e5_weight
+        sparse,
+        dense,
+        store,
+        movie_titles=titles,
+        rrf_k=search.rrf_k,
+        bm25_weight=search.rrf_bm25_weight,
+        e5_weight=search.rrf_e5_weight,
     )
     recommender = Recommender(
         pipeline,

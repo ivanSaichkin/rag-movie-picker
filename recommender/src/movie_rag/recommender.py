@@ -1,13 +1,15 @@
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from time import monotonic
 
 from movie_rag.config import SearchSettings
 from movie_rag.diagnostics import Diagnostics
+from movie_rag.exclusions import ExclusionPipeline, SearchPipeline, parse_exclusions
 from movie_rag.genres import GenreGroups, genre_candidate, parse_genres, rank_genres
-from movie_rag.models import Filters, Recommendation, RecommendRequest, RecommendResponse, Warning
+from movie_rag.models import Candidate, Filters, Recommendation, RecommendRequest, RecommendResponse, Warning
 from movie_rag.ranking.llm_ranker import LLMRanker, RankingResult, RankingUnavailable
-from movie_rag.retrieval import RetrievalPipeline, RetrievalResult
+from movie_rag.ranking.weighted import FeatureProvider, rerank
+from movie_rag.retrieval import RetrievalResult
 
 
 class InvalidRecommendationRequest(ValueError):
@@ -19,11 +21,12 @@ class Recommender:
 
     def __init__(
         self,
-        retrieval_pipeline: RetrievalPipeline,
+        retrieval_pipeline: SearchPipeline,
         settings: SearchSettings,
         *,
         movie_count: int,
         ranker: LLMRanker | None = None,
+        features: Mapping[str, FeatureProvider] | None = None,
         query_preparer: Callable[[str], str] | None = None,
     ) -> None:
         if movie_count < 0:
@@ -31,6 +34,7 @@ class Recommender:
         self._retrieval_pipeline = retrieval_pipeline
         self._settings = settings
         self._movie_count = movie_count
+        self._features = dict(features or {})
         self._ranker = ranker
         self._query_preparer = query_preparer
 
@@ -58,14 +62,26 @@ class Recommender:
         if diagnostics is not None:
             diagnostics.requested_candidate_limit = request.candidate_limit or candidate_limit
         search_query = query if self._query_preparer is None else self._query_preparer(query)
-        result = self._retrieval_pipeline.search(
+        pipeline = self._retrieval_pipeline
+        if self._settings.exclusions:
+            parsed = parse_exclusions(search_query)
+            pipeline = ExclusionPipeline(pipeline, parsed=parsed, defer_penalty=self._settings.rerank)
+            search_query = parsed.positive
+        result = pipeline.search(
             search_query,
             filters=request.filters,
             candidate_limit=candidate_limit,
             strategy=strategy,
         )
-        if self._settings.genre_preferences and (groups := parse_genres(search_query)):
-            result = self._apply_genres(result, groups, search_query, request.filters, limit, candidate_limit)
+        groups = parse_genres(search_query) if self._settings.genre_preferences else ()
+        if groups:
+            result = self._apply_genres(pipeline, result, groups, search_query, request.filters, limit, candidate_limit)
+        if self._settings.rerank:
+            ranking_started = monotonic()
+            ordered = rerank(result.candidates, search_query, groups, limit, self._settings, self._features, diagnostics)
+            result = replace(result, candidates=ordered[:candidate_limit])
+            if diagnostics is not None:
+                diagnostics.timings_ms["rerank"] = (monotonic() - ranking_started) * 1000
         if diagnostics is not None:
             diagnostics.candidates = result.candidates
             diagnostics.timings_ms["retrieval"] = (monotonic() - started) * 1000
@@ -104,12 +120,19 @@ class Recommender:
         return RecommendResponse(mode="retrieval_only", strategy_used=result.strategy_used, items=items, warnings=warnings)
 
     def _apply_genres(
-        self, result: RetrievalResult, groups: GenreGroups, query: str, filters: Filters, limit: int, candidate_limit: int
+        self,
+        pipeline: SearchPipeline,
+        result: RetrievalResult,
+        groups: GenreGroups,
+        query: str,
+        filters: Filters,
+        limit: int,
+        candidate_limit: int,
     ) -> RetrievalResult:
         pool = [genre_candidate(item, groups) for item in result.candidates]
         warnings = result.warnings.copy()
         # Narrow the form's OR filter only when the resulting genre implies it.
-        if len(groups) > 1 and limit > 1:
+        if len(groups) > 1 and limit > 1 and (not self._settings.rerank or self._settings.genre_weight):
             for group in groups[:limit]:
                 if len(group) != 1 or any(group <= item.matched_genres for item in pool):
                     continue
@@ -117,7 +140,7 @@ class Recommender:
                 if filters.genre_ids and genre not in filters.genre_ids:
                     continue
                 try:
-                    extra = self._retrieval_pipeline.search(
+                    extra = pipeline.search(
                         query,
                         filters=replace(filters, genre_ids=[genre]),
                         candidate_limit=candidate_limit,
@@ -131,7 +154,8 @@ class Recommender:
                     item = extra.candidates[0]
                     if all(old.movie.movie_id != item.movie.movie_id for old in pool):
                         pool.append(genre_candidate(item, groups, genre))
-        return replace(result, candidates=rank_genres(pool, groups, limit)[:candidate_limit], warnings=warnings)
+        candidates: list[Candidate] = list(pool) if self._settings.rerank else rank_genres(pool, groups, limit)[:candidate_limit]
+        return replace(result, candidates=candidates, warnings=warnings)
 
     @staticmethod
     def _ranked_response(result: RetrievalResult, ranking: RankingResult, limit: int) -> RecommendResponse:

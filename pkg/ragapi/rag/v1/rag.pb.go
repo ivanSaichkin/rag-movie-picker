@@ -756,6 +756,266 @@ func (x *DiagnosticCandidate) GetScore() float64 {
 	return 0
 }
 
+type CandidateScore struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	MovieId           int64                  `protobuf:"varint,1,opt,name=movie_id,json=movieId,proto3" json:"movie_id,omitempty"`
+	InputRank         uint32                 `protobuf:"varint,2,opt,name=input_rank,json=inputRank,proto3" json:"input_rank,omitempty"`
+	Features          map[string]float64     `protobuf:"bytes,3,rep,name=features,proto3" json:"features,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"fixed64,2,opt,name=value"`
+	FinalScore        float64                `protobuf:"fixed64,4,opt,name=final_score,json=finalScore,proto3" json:"final_score,omitempty"`
+	SupplementalGenre *int64                 `protobuf:"varint,5,opt,name=supplemental_genre,json=supplementalGenre,proto3,oneof" json:"supplemental_genre,omitempty"`
+	MatchedGenres     []int64                `protobuf:"varint,6,rep,packed,name=matched_genres,json=matchedGenres,proto3" json:"matched_genres,omitempty"`
+	Bm25Rank          *uint32                `protobuf:"varint,7,opt,name=bm25_rank,json=bm25Rank,proto3,oneof" json:"bm25_rank,omitempty"`
+	Bm25Score         *float64               `protobuf:"fixed64,8,opt,name=bm25_score,json=bm25Score,proto3,oneof" json:"bm25_score,omitempty"`
+	E5Rank            *uint32                `protobuf:"varint,9,opt,name=e5_rank,json=e5Rank,proto3,oneof" json:"e5_rank,omitempty"`
+	E5Score           *float64               `protobuf:"fixed64,10,opt,name=e5_score,json=e5Score,proto3,oneof" json:"e5_score,omitempty"`
+	RrfScore          *float64               `protobuf:"fixed64,11,opt,name=rrf_score,json=rrfScore,proto3,oneof" json:"rrf_score,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *CandidateScore) Reset() {
+	*x = CandidateScore{}
+	mi := &file_rag_v1_rag_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CandidateScore) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CandidateScore) ProtoMessage() {}
+
+func (x *CandidateScore) ProtoReflect() protoreflect.Message {
+	mi := &file_rag_v1_rag_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CandidateScore.ProtoReflect.Descriptor instead.
+func (*CandidateScore) Descriptor() ([]byte, []int) {
+	return file_rag_v1_rag_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *CandidateScore) GetMovieId() int64 {
+	if x != nil {
+		return x.MovieId
+	}
+	return 0
+}
+
+func (x *CandidateScore) GetInputRank() uint32 {
+	if x != nil {
+		return x.InputRank
+	}
+	return 0
+}
+
+func (x *CandidateScore) GetFeatures() map[string]float64 {
+	if x != nil {
+		return x.Features
+	}
+	return nil
+}
+
+func (x *CandidateScore) GetFinalScore() float64 {
+	if x != nil {
+		return x.FinalScore
+	}
+	return 0
+}
+
+func (x *CandidateScore) GetSupplementalGenre() int64 {
+	if x != nil && x.SupplementalGenre != nil {
+		return *x.SupplementalGenre
+	}
+	return 0
+}
+
+func (x *CandidateScore) GetMatchedGenres() []int64 {
+	if x != nil {
+		return x.MatchedGenres
+	}
+	return nil
+}
+
+func (x *CandidateScore) GetBm25Rank() uint32 {
+	if x != nil && x.Bm25Rank != nil {
+		return *x.Bm25Rank
+	}
+	return 0
+}
+
+func (x *CandidateScore) GetBm25Score() float64 {
+	if x != nil && x.Bm25Score != nil {
+		return *x.Bm25Score
+	}
+	return 0
+}
+
+func (x *CandidateScore) GetE5Rank() uint32 {
+	if x != nil && x.E5Rank != nil {
+		return *x.E5Rank
+	}
+	return 0
+}
+
+func (x *CandidateScore) GetE5Score() float64 {
+	if x != nil && x.E5Score != nil {
+		return *x.E5Score
+	}
+	return 0
+}
+
+func (x *CandidateScore) GetRrfScore() float64 {
+	if x != nil && x.RrfScore != nil {
+		return *x.RrfScore
+	}
+	return 0
+}
+
+type GenreGroup struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []int64                `protobuf:"varint,1,rep,packed,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GenreGroup) Reset() {
+	*x = GenreGroup{}
+	mi := &file_rag_v1_rag_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GenreGroup) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GenreGroup) ProtoMessage() {}
+
+func (x *GenreGroup) ProtoReflect() protoreflect.Message {
+	mi := &file_rag_v1_rag_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GenreGroup.ProtoReflect.Descriptor instead.
+func (*GenreGroup) Descriptor() ([]byte, []int) {
+	return file_rag_v1_rag_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *GenreGroup) GetIds() []int64 {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type RankingTrace struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Version       string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	Weights       map[string]float64     `protobuf:"bytes,2,rep,name=weights,proto3" json:"weights,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"fixed64,2,opt,name=value"`
+	Pool          []*CandidateScore      `protobuf:"bytes,3,rep,name=pool,proto3" json:"pool,omitempty"`
+	GenreGroups   []*GenreGroup          `protobuf:"bytes,4,rep,name=genre_groups,json=genreGroups,proto3" json:"genre_groups,omitempty"`
+	RrfK          uint32                 `protobuf:"varint,5,opt,name=rrf_k,json=rrfK,proto3" json:"rrf_k,omitempty"`
+	Bm25Weight    float64                `protobuf:"fixed64,6,opt,name=bm25_weight,json=bm25Weight,proto3" json:"bm25_weight,omitempty"`
+	E5Weight      float64                `protobuf:"fixed64,7,opt,name=e5_weight,json=e5Weight,proto3" json:"e5_weight,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RankingTrace) Reset() {
+	*x = RankingTrace{}
+	mi := &file_rag_v1_rag_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RankingTrace) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RankingTrace) ProtoMessage() {}
+
+func (x *RankingTrace) ProtoReflect() protoreflect.Message {
+	mi := &file_rag_v1_rag_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RankingTrace.ProtoReflect.Descriptor instead.
+func (*RankingTrace) Descriptor() ([]byte, []int) {
+	return file_rag_v1_rag_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RankingTrace) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *RankingTrace) GetWeights() map[string]float64 {
+	if x != nil {
+		return x.Weights
+	}
+	return nil
+}
+
+func (x *RankingTrace) GetPool() []*CandidateScore {
+	if x != nil {
+		return x.Pool
+	}
+	return nil
+}
+
+func (x *RankingTrace) GetGenreGroups() []*GenreGroup {
+	if x != nil {
+		return x.GenreGroups
+	}
+	return nil
+}
+
+func (x *RankingTrace) GetRrfK() uint32 {
+	if x != nil {
+		return x.RrfK
+	}
+	return 0
+}
+
+func (x *RankingTrace) GetBm25Weight() float64 {
+	if x != nil {
+		return x.Bm25Weight
+	}
+	return 0
+}
+
+func (x *RankingTrace) GetE5Weight() float64 {
+	if x != nil {
+		return x.E5Weight
+	}
+	return 0
+}
+
 type LLMAttempt struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Attempt          uint32                 `protobuf:"varint,1,opt,name=attempt,proto3" json:"attempt,omitempty"`
@@ -771,7 +1031,7 @@ type LLMAttempt struct {
 
 func (x *LLMAttempt) Reset() {
 	*x = LLMAttempt{}
-	mi := &file_rag_v1_rag_proto_msgTypes[11]
+	mi := &file_rag_v1_rag_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -783,7 +1043,7 @@ func (x *LLMAttempt) String() string {
 func (*LLMAttempt) ProtoMessage() {}
 
 func (x *LLMAttempt) ProtoReflect() protoreflect.Message {
-	mi := &file_rag_v1_rag_proto_msgTypes[11]
+	mi := &file_rag_v1_rag_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -796,7 +1056,7 @@ func (x *LLMAttempt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LLMAttempt.ProtoReflect.Descriptor instead.
 func (*LLMAttempt) Descriptor() ([]byte, []int) {
-	return file_rag_v1_rag_proto_rawDescGZIP(), []int{11}
+	return file_rag_v1_rag_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *LLMAttempt) GetAttempt() uint32 {
@@ -862,7 +1122,7 @@ type LLMCallTrace struct {
 
 func (x *LLMCallTrace) Reset() {
 	*x = LLMCallTrace{}
-	mi := &file_rag_v1_rag_proto_msgTypes[12]
+	mi := &file_rag_v1_rag_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -874,7 +1134,7 @@ func (x *LLMCallTrace) String() string {
 func (*LLMCallTrace) ProtoMessage() {}
 
 func (x *LLMCallTrace) ProtoReflect() protoreflect.Message {
-	mi := &file_rag_v1_rag_proto_msgTypes[12]
+	mi := &file_rag_v1_rag_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -887,7 +1147,7 @@ func (x *LLMCallTrace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LLMCallTrace.ProtoReflect.Descriptor instead.
 func (*LLMCallTrace) Descriptor() ([]byte, []int) {
-	return file_rag_v1_rag_proto_rawDescGZIP(), []int{12}
+	return file_rag_v1_rag_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *LLMCallTrace) GetStage() string {
@@ -939,13 +1199,14 @@ type RequestDiagnostics struct {
 	LlmCandidateIds         []int64                `protobuf:"varint,3,rep,packed,name=llm_candidate_ids,json=llmCandidateIds,proto3" json:"llm_candidate_ids,omitempty"`
 	LlmCalls                []*LLMCallTrace        `protobuf:"bytes,4,rep,name=llm_calls,json=llmCalls,proto3" json:"llm_calls,omitempty"`
 	TimingsMs               map[string]float64     `protobuf:"bytes,5,rep,name=timings_ms,json=timingsMs,proto3" json:"timings_ms,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"fixed64,2,opt,name=value"`
+	Ranking                 *RankingTrace          `protobuf:"bytes,6,opt,name=ranking,proto3" json:"ranking,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
 
 func (x *RequestDiagnostics) Reset() {
 	*x = RequestDiagnostics{}
-	mi := &file_rag_v1_rag_proto_msgTypes[13]
+	mi := &file_rag_v1_rag_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -957,7 +1218,7 @@ func (x *RequestDiagnostics) String() string {
 func (*RequestDiagnostics) ProtoMessage() {}
 
 func (x *RequestDiagnostics) ProtoReflect() protoreflect.Message {
-	mi := &file_rag_v1_rag_proto_msgTypes[13]
+	mi := &file_rag_v1_rag_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -970,7 +1231,7 @@ func (x *RequestDiagnostics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestDiagnostics.ProtoReflect.Descriptor instead.
 func (*RequestDiagnostics) Descriptor() ([]byte, []int) {
-	return file_rag_v1_rag_proto_rawDescGZIP(), []int{13}
+	return file_rag_v1_rag_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RequestDiagnostics) GetRequestedCandidateLimit() uint32 {
@@ -1008,6 +1269,13 @@ func (x *RequestDiagnostics) GetTimingsMs() map[string]float64 {
 	return nil
 }
 
+func (x *RequestDiagnostics) GetRanking() *RankingTrace {
+	if x != nil {
+		return x.Ranking
+	}
+	return nil
+}
+
 type RecommendationInspection struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Response      *RecommendResponse     `protobuf:"bytes,1,opt,name=response,proto3" json:"response,omitempty"`
@@ -1020,7 +1288,7 @@ type RecommendationInspection struct {
 
 func (x *RecommendationInspection) Reset() {
 	*x = RecommendationInspection{}
-	mi := &file_rag_v1_rag_proto_msgTypes[14]
+	mi := &file_rag_v1_rag_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1032,7 +1300,7 @@ func (x *RecommendationInspection) String() string {
 func (*RecommendationInspection) ProtoMessage() {}
 
 func (x *RecommendationInspection) ProtoReflect() protoreflect.Message {
-	mi := &file_rag_v1_rag_proto_msgTypes[14]
+	mi := &file_rag_v1_rag_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1045,7 +1313,7 @@ func (x *RecommendationInspection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecommendationInspection.ProtoReflect.Descriptor instead.
 func (*RecommendationInspection) Descriptor() ([]byte, []int) {
-	return file_rag_v1_rag_proto_rawDescGZIP(), []int{14}
+	return file_rag_v1_rag_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RecommendationInspection) GetResponse() *RecommendResponse {
@@ -1157,7 +1425,50 @@ const file_rag_v1_rag_proto_rawDesc = "" +
 	"\b_year_to\"P\n" +
 	"\x13DiagnosticCandidate\x12#\n" +
 	"\x05movie\x18\x01 \x01(\v2\r.rag.v1.MovieR\x05movie\x12\x14\n" +
-	"\x05score\x18\x02 \x01(\x01R\x05score\"\xf6\x01\n" +
+	"\x05score\x18\x02 \x01(\x01R\x05score\"\xc6\x04\n" +
+	"\x0eCandidateScore\x12\x19\n" +
+	"\bmovie_id\x18\x01 \x01(\x03R\amovieId\x12\x1d\n" +
+	"\n" +
+	"input_rank\x18\x02 \x01(\rR\tinputRank\x12@\n" +
+	"\bfeatures\x18\x03 \x03(\v2$.rag.v1.CandidateScore.FeaturesEntryR\bfeatures\x12\x1f\n" +
+	"\vfinal_score\x18\x04 \x01(\x01R\n" +
+	"finalScore\x122\n" +
+	"\x12supplemental_genre\x18\x05 \x01(\x03H\x00R\x11supplementalGenre\x88\x01\x01\x12%\n" +
+	"\x0ematched_genres\x18\x06 \x03(\x03R\rmatchedGenres\x12 \n" +
+	"\tbm25_rank\x18\a \x01(\rH\x01R\bbm25Rank\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"bm25_score\x18\b \x01(\x01H\x02R\tbm25Score\x88\x01\x01\x12\x1c\n" +
+	"\ae5_rank\x18\t \x01(\rH\x03R\x06e5Rank\x88\x01\x01\x12\x1e\n" +
+	"\be5_score\x18\n" +
+	" \x01(\x01H\x04R\ae5Score\x88\x01\x01\x12 \n" +
+	"\trrf_score\x18\v \x01(\x01H\x05R\brrfScore\x88\x01\x01\x1a;\n" +
+	"\rFeaturesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01B\x15\n" +
+	"\x13_supplemental_genreB\f\n" +
+	"\n" +
+	"_bm25_rankB\r\n" +
+	"\v_bm25_scoreB\n" +
+	"\n" +
+	"\b_e5_rankB\v\n" +
+	"\t_e5_scoreB\f\n" +
+	"\n" +
+	"_rrf_score\"\x1e\n" +
+	"\n" +
+	"GenreGroup\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\x03R\x03ids\"\xd7\x02\n" +
+	"\fRankingTrace\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\x12;\n" +
+	"\aweights\x18\x02 \x03(\v2!.rag.v1.RankingTrace.WeightsEntryR\aweights\x12*\n" +
+	"\x04pool\x18\x03 \x03(\v2\x16.rag.v1.CandidateScoreR\x04pool\x125\n" +
+	"\fgenre_groups\x18\x04 \x03(\v2\x12.rag.v1.GenreGroupR\vgenreGroups\x12\x13\n" +
+	"\x05rrf_k\x18\x05 \x01(\rR\x04rrfK\x12\x1f\n" +
+	"\vbm25_weight\x18\x06 \x01(\x01R\n" +
+	"bm25Weight\x12\x1b\n" +
+	"\te5_weight\x18\a \x01(\x01R\be5Weight\x1a:\n" +
+	"\fWeightsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01\"\xf6\x01\n" +
 	"\n" +
 	"LLMAttempt\x12\x18\n" +
 	"\aattempt\x18\x01 \x01(\rR\aattempt\x12\x1d\n" +
@@ -1177,7 +1488,7 @@ const file_rag_v1_rag_proto_rawDesc = "" +
 	"elapsed_ms\x18\x03 \x01(\x01R\telapsedMs\x12)\n" +
 	"\x10validation_error\x18\x04 \x01(\tR\x0fvalidationError\x12.\n" +
 	"\battempts\x18\x05 \x03(\v2\x12.rag.v1.LLMAttemptR\battempts\x12+\n" +
-	"\x11request_truncated\x18\x06 \x01(\bR\x10requestTruncated\"\xf4\x02\n" +
+	"\x11request_truncated\x18\x06 \x01(\bR\x10requestTruncated\"\xa4\x03\n" +
 	"\x12RequestDiagnostics\x12:\n" +
 	"\x19requested_candidate_limit\x18\x01 \x01(\rR\x17requestedCandidateLimit\x12;\n" +
 	"\n" +
@@ -1186,7 +1497,8 @@ const file_rag_v1_rag_proto_rawDesc = "" +
 	"\x11llm_candidate_ids\x18\x03 \x03(\x03R\x0fllmCandidateIds\x121\n" +
 	"\tllm_calls\x18\x04 \x03(\v2\x14.rag.v1.LLMCallTraceR\bllmCalls\x12H\n" +
 	"\n" +
-	"timings_ms\x18\x05 \x03(\v2).rag.v1.RequestDiagnostics.TimingsMsEntryR\ttimingsMs\x1a<\n" +
+	"timings_ms\x18\x05 \x03(\v2).rag.v1.RequestDiagnostics.TimingsMsEntryR\ttimingsMs\x12.\n" +
+	"\aranking\x18\x06 \x01(\v2\x14.rag.v1.RankingTraceR\aranking\x1a<\n" +
 	"\x0eTimingsMsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01\"\xd3\x01\n" +
@@ -1216,7 +1528,7 @@ func file_rag_v1_rag_proto_rawDescGZIP() []byte {
 	return file_rag_v1_rag_proto_rawDescData
 }
 
-var file_rag_v1_rag_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_rag_v1_rag_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_rag_v1_rag_proto_goTypes = []any{
 	(*Filters)(nil),                  // 0: rag.v1.Filters
 	(*RecommendRequest)(nil),         // 1: rag.v1.RecommendRequest
@@ -1229,11 +1541,16 @@ var file_rag_v1_rag_proto_goTypes = []any{
 	(*GetCatalogRequest)(nil),        // 8: rag.v1.GetCatalogRequest
 	(*Catalog)(nil),                  // 9: rag.v1.Catalog
 	(*DiagnosticCandidate)(nil),      // 10: rag.v1.DiagnosticCandidate
-	(*LLMAttempt)(nil),               // 11: rag.v1.LLMAttempt
-	(*LLMCallTrace)(nil),             // 12: rag.v1.LLMCallTrace
-	(*RequestDiagnostics)(nil),       // 13: rag.v1.RequestDiagnostics
-	(*RecommendationInspection)(nil), // 14: rag.v1.RecommendationInspection
-	nil,                              // 15: rag.v1.RequestDiagnostics.TimingsMsEntry
+	(*CandidateScore)(nil),           // 11: rag.v1.CandidateScore
+	(*GenreGroup)(nil),               // 12: rag.v1.GenreGroup
+	(*RankingTrace)(nil),             // 13: rag.v1.RankingTrace
+	(*LLMAttempt)(nil),               // 14: rag.v1.LLMAttempt
+	(*LLMCallTrace)(nil),             // 15: rag.v1.LLMCallTrace
+	(*RequestDiagnostics)(nil),       // 16: rag.v1.RequestDiagnostics
+	(*RecommendationInspection)(nil), // 17: rag.v1.RecommendationInspection
+	nil,                              // 18: rag.v1.CandidateScore.FeaturesEntry
+	nil,                              // 19: rag.v1.RankingTrace.WeightsEntry
+	nil,                              // 20: rag.v1.RequestDiagnostics.TimingsMsEntry
 }
 var file_rag_v1_rag_proto_depIdxs = []int32{
 	0,  // 0: rag.v1.RecommendRequest.filters:type_name -> rag.v1.Filters
@@ -1243,25 +1560,30 @@ var file_rag_v1_rag_proto_depIdxs = []int32{
 	5,  // 4: rag.v1.RecommendResponse.warnings:type_name -> rag.v1.Warning
 	2,  // 5: rag.v1.Catalog.genres:type_name -> rag.v1.Genre
 	3,  // 6: rag.v1.DiagnosticCandidate.movie:type_name -> rag.v1.Movie
-	11, // 7: rag.v1.LLMCallTrace.attempts:type_name -> rag.v1.LLMAttempt
-	10, // 8: rag.v1.RequestDiagnostics.candidates:type_name -> rag.v1.DiagnosticCandidate
-	12, // 9: rag.v1.RequestDiagnostics.llm_calls:type_name -> rag.v1.LLMCallTrace
-	15, // 10: rag.v1.RequestDiagnostics.timings_ms:type_name -> rag.v1.RequestDiagnostics.TimingsMsEntry
-	6,  // 11: rag.v1.RecommendationInspection.response:type_name -> rag.v1.RecommendResponse
-	13, // 12: rag.v1.RecommendationInspection.diagnostics:type_name -> rag.v1.RequestDiagnostics
-	1,  // 13: rag.v1.RagService.Recommend:input_type -> rag.v1.RecommendRequest
-	7,  // 14: rag.v1.RagService.GetMovie:input_type -> rag.v1.GetMovieRequest
-	8,  // 15: rag.v1.RagService.GetCatalog:input_type -> rag.v1.GetCatalogRequest
-	1,  // 16: rag.v1.RagService.InspectRecommendation:input_type -> rag.v1.RecommendRequest
-	6,  // 17: rag.v1.RagService.Recommend:output_type -> rag.v1.RecommendResponse
-	3,  // 18: rag.v1.RagService.GetMovie:output_type -> rag.v1.Movie
-	9,  // 19: rag.v1.RagService.GetCatalog:output_type -> rag.v1.Catalog
-	14, // 20: rag.v1.RagService.InspectRecommendation:output_type -> rag.v1.RecommendationInspection
-	17, // [17:21] is the sub-list for method output_type
-	13, // [13:17] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	18, // 7: rag.v1.CandidateScore.features:type_name -> rag.v1.CandidateScore.FeaturesEntry
+	19, // 8: rag.v1.RankingTrace.weights:type_name -> rag.v1.RankingTrace.WeightsEntry
+	11, // 9: rag.v1.RankingTrace.pool:type_name -> rag.v1.CandidateScore
+	12, // 10: rag.v1.RankingTrace.genre_groups:type_name -> rag.v1.GenreGroup
+	14, // 11: rag.v1.LLMCallTrace.attempts:type_name -> rag.v1.LLMAttempt
+	10, // 12: rag.v1.RequestDiagnostics.candidates:type_name -> rag.v1.DiagnosticCandidate
+	15, // 13: rag.v1.RequestDiagnostics.llm_calls:type_name -> rag.v1.LLMCallTrace
+	20, // 14: rag.v1.RequestDiagnostics.timings_ms:type_name -> rag.v1.RequestDiagnostics.TimingsMsEntry
+	13, // 15: rag.v1.RequestDiagnostics.ranking:type_name -> rag.v1.RankingTrace
+	6,  // 16: rag.v1.RecommendationInspection.response:type_name -> rag.v1.RecommendResponse
+	16, // 17: rag.v1.RecommendationInspection.diagnostics:type_name -> rag.v1.RequestDiagnostics
+	1,  // 18: rag.v1.RagService.Recommend:input_type -> rag.v1.RecommendRequest
+	7,  // 19: rag.v1.RagService.GetMovie:input_type -> rag.v1.GetMovieRequest
+	8,  // 20: rag.v1.RagService.GetCatalog:input_type -> rag.v1.GetCatalogRequest
+	1,  // 21: rag.v1.RagService.InspectRecommendation:input_type -> rag.v1.RecommendRequest
+	6,  // 22: rag.v1.RagService.Recommend:output_type -> rag.v1.RecommendResponse
+	3,  // 23: rag.v1.RagService.GetMovie:output_type -> rag.v1.Movie
+	9,  // 24: rag.v1.RagService.GetCatalog:output_type -> rag.v1.Catalog
+	17, // 25: rag.v1.RagService.InspectRecommendation:output_type -> rag.v1.RecommendationInspection
+	22, // [22:26] is the sub-list for method output_type
+	18, // [18:22] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_rag_v1_rag_proto_init() }
@@ -1276,13 +1598,14 @@ func file_rag_v1_rag_proto_init() {
 	file_rag_v1_rag_proto_msgTypes[6].OneofWrappers = []any{}
 	file_rag_v1_rag_proto_msgTypes[9].OneofWrappers = []any{}
 	file_rag_v1_rag_proto_msgTypes[11].OneofWrappers = []any{}
+	file_rag_v1_rag_proto_msgTypes[14].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rag_v1_rag_proto_rawDesc), len(file_rag_v1_rag_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

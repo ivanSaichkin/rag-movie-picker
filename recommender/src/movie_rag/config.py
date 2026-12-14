@@ -1,6 +1,6 @@
 import tomllib
 from pathlib import Path
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, PositiveInt, field_validator, model_validator
 
@@ -12,9 +12,18 @@ class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+Weight = Annotated[float, Field(strict=True, ge=0, allow_inf_nan=False)]
+
+
 class SearchSettings(Settings, frozen=True):
     query_preparer: bool = Field(default=False, strict=True)
     genre_preferences: bool = Field(default=False, strict=True)
+    exclusions: bool = Field(default=False, strict=True)
+    movie_titles: bool = Field(default=False, strict=True)
+    rerank: bool = Field(default=False, strict=True)
+    retrieval_weight: Weight = 1.0
+    genre_weight: Weight = 0.35
+    exclusion_weight: Weight = 0.2
     default_strategy: SearchStrategy = "hybrid"
     default_results: PositiveInt = 10
     max_results: PositiveInt = 50

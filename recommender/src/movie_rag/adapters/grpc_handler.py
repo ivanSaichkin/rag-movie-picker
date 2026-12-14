@@ -110,6 +110,7 @@ class RagHandler(rpc.RagServiceServicer):
                     )
                     for c in trace.candidates
                 ],
+                ranking=pb.RankingTrace(**asdict(trace.ranking)) if trace.ranking else None,
                 llm_candidate_ids=trace.llm_candidate_ids,
                 llm_calls=[asdict(call) for call in trace.llm_calls],
                 timings_ms=trace.timings_ms,

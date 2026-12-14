@@ -89,6 +89,7 @@ def genre_candidate(candidate: Candidate, groups: GenreGroups, supplemental: int
         e5_rank=candidate.e5_rank,
         e5_score=candidate.e5_score,
         rrf_score=candidate.rrf_score,
+        exclusion_penalty=candidate.exclusion_penalty,
         genre_groups=groups,
         matched_genres=frozenset.union(*groups) & ids,
         supplemental_genre=supplemental,
@@ -98,6 +99,10 @@ def genre_candidate(candidate: Candidate, groups: GenreGroups, supplemental: int
 def rank_genres(pool: list[GenreCandidate], groups: GenreGroups, limit: int) -> list[Candidate]:
     """Keep retrieval order for equal matches and reserve a slot per available alternative."""
     ordered = sorted(pool, key=lambda item: item.match_fraction, reverse=True)
+    return cover_alternatives(ordered, groups, limit)
+
+
+def cover_alternatives(ordered: list[Candidate], groups: GenreGroups, limit: int) -> list[Candidate]:
     reserved: list[GenreCandidate] = []
     if limit == 1 or len(groups) == 1:
         return list(ordered)
@@ -106,7 +111,9 @@ def rank_genres(pool: list[GenreCandidate], groups: GenreGroups, limit: int) -> 
             break
         if any(group <= item.matched_genres for item in reserved):
             continue
-        representative = next((item for item in ordered if group <= item.matched_genres), None)
+        representative = next(
+            (item for item in ordered if isinstance(item, GenreCandidate) and group <= item.matched_genres), None
+        )
         if representative is not None:
             reserved.append(representative)
     covered = {item.movie.movie_id for item in reserved}

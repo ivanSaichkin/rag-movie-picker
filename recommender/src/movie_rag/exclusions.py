@@ -189,11 +189,13 @@ _MAX_RANK_PENALTY = 3
 
 
 class ExclusionPipeline:
-    def __init__(self, pipeline: SearchPipeline) -> None:
+    def __init__(self, pipeline: SearchPipeline, *, parsed: ExclusionQuery | None = None, defer_penalty: bool = False) -> None:
+        self._parsed = parsed
+        self._defer_penalty = defer_penalty
         self._pipeline = pipeline
 
     def search(self, query: str, *, filters: Filters, candidate_limit: int, strategy: SearchStrategy) -> RetrievalResult:
-        parsed = parse_exclusions(query)
+        parsed = self._parsed or parse_exclusions(query)
         result = self._pipeline.search(parsed.positive, filters=filters, candidate_limit=candidate_limit, strategy=strategy)
         if not parsed.restrictions:
             return result
@@ -204,7 +206,10 @@ class ExclusionPipeline:
             assessment = assess_exclusions(candidate.movie, parsed.restrictions)
             if not assessment.violated:
                 uncertain |= assessment.uncertain
-                ranked.append((rank + _MAX_RANK_PENALTY * assessment.penalty, candidate))
+                if self._defer_penalty:
+                    ranked.append((rank, replace(candidate, exclusion_penalty=assessment.penalty)))
+                else:
+                    ranked.append((rank + _MAX_RANK_PENALTY * assessment.penalty, candidate))
         warnings = result.warnings.copy()
         if uncertain:
             warnings.append(Warning("EXCLUSION_UNCERTAIN", "По части фильмов недостаточно данных для проверки исключений."))

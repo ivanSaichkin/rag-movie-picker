@@ -61,3 +61,27 @@ func TestServiceContract(t *testing.T) {
 		}
 	}
 }
+
+func TestRankingDiagnostics(t *testing.T) {
+	original := &ragv1.RequestDiagnostics{
+		Ranking: &ragv1.RankingTrace{
+			Version: "weighted-v1",
+			Weights: map[string]float64{"exclusion": -0.2, "genre": 0},
+			Pool: []*ragv1.CandidateScore{{
+				MovieId: 17, InputRank: 1, Bm25Score: proto.Float64(0),
+				Features: map[string]float64{"exclusion": 1}, FinalScore: -0.2,
+			}},
+		},
+	}
+	data, err := proto.Marshal(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded ragv1.RequestDiagnostics
+	if err := proto.Unmarshal(data, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if !proto.Equal(original, &decoded) {
+		t.Fatalf("lost ranking diagnostics: %v", &decoded)
+	}
+}

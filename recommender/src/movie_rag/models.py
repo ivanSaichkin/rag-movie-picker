@@ -79,3 +79,4 @@ class Candidate:
     e5_rank: int | None = None
     e5_score: float | None = None
     rrf_score: float | None = None
+    exclusion_penalty: float | None = None
