@@ -36,8 +36,15 @@ def handler(http, context_bytes=24000):
     return RagHandler(service, pb.Catalog(available_strategies=["hybrid"]), Mock())
 
 
-def test_inspection_shows_trimmed_context_without_secrets(context):
+def test_inspection_shows_trimmed_context_without_secrets(context, monkeypatch):
+    # A mock HTTP round trip can complete within a single system clock tick.
+    now = 0.0
+    for module in ("adapters.grpc_handler", "ranking.llm_ranker", "adapters.openrouter"):
+        monkeypatch.setattr(f"movie_rag.{module}.monotonic", lambda: now)
+
     def respond(request):
+        nonlocal now
+        now += 0.125
         content = json.dumps({"assessments": [{"movie_id": 1, "relevance": 1}], "explanation": "Первый."})
         return httpx.Response(200, json={"choices": [{"message": {"content": content}}], "meta": "test-secret"})
 
@@ -56,7 +63,7 @@ def test_inspection_shows_trimmed_context_without_secrets(context):
     assert json.loads(call.request_json)["model"] == "test-model"
     assert call.attempts[0].http_status == 200
     assert "test-secret" not in str(trace)
-    assert trace.timings_ms["rag_total"] >= call.elapsed_ms > 0
+    assert trace.timings_ms["rag_total"] >= call.elapsed_ms == 125
 
 
 @pytest.mark.parametrize("status", [200, 503])
