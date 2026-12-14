@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "relevance": {"type": "integer", "enum": [0, 1, 2, 3]},
+    "reason": {"type": "string"}
+  },
+  "required": ["relevance", "reason"],
+  "additionalProperties": false
+}
