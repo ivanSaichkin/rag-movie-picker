@@ -50,14 +50,22 @@ func TestStoredFiltersEncodeEmptyGenresAsList(t *testing.T) {
 	}
 }
 
+func TestLegacyResponseHasNoRecommendationID(t *testing.T) {
+	response, err := decodeStoredResponse([]byte(`{"mode":"empty","items":[]}`))
+	if err != nil || response.RecommendationID != "" || response.Mode != "empty" {
+		t.Fatalf("legacy response = %+v, err = %v", response, err)
+	}
+}
+
 func TestStoredResponseRoundTrip(t *testing.T) {
 	year := int32(1999)
 	rating := 8.2
 	reason := "подходит под запрос"
 
 	response := models.Recommendation{
-		Mode:         "generated",
-		StrategyUsed: "hybrid",
+		RecommendationID: "issued-id",
+		Mode:             "generated",
+		StrategyUsed:     "hybrid",
 		Items: []models.RecommendedMovie{{
 			Movie: models.MovieCard{
 				MovieID:   603,
@@ -85,7 +93,7 @@ func TestStoredResponseRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decodeStoredResponse() error = %v", err)
 	}
-	if decoded.Mode != "generated" || decoded.StrategyUsed != "hybrid" {
+	if decoded.RecommendationID != "issued-id" || decoded.Mode != "generated" || decoded.StrategyUsed != "hybrid" {
 		t.Fatalf("response = %+v", decoded)
 	}
 	if len(decoded.Items) != 1 || decoded.Items[0].Movie.MovieID != 603 {

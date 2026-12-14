@@ -24,6 +24,8 @@ message RecommendRequest {
   optional uint32 candidate_limit = 6;
   // Skip LLM query preparation and final reranking for this request.
   bool disable_llm = 7;
+  // Fresh UUID per search from Go, independent of request tracing. Empty for legacy clients.
+  string recommendation_id = 8;
 }
 message Genre { int64 id = 1; string name = 2; }
 message Movie {

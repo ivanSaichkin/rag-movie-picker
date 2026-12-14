@@ -98,9 +98,11 @@ type RecommendRequest struct {
 	GenerateExplanations *bool                  `protobuf:"varint,5,opt,name=generate_explanations,json=generateExplanations,proto3,oneof" json:"generate_explanations,omitempty"`
 	CandidateLimit       *uint32                `protobuf:"varint,6,opt,name=candidate_limit,json=candidateLimit,proto3,oneof" json:"candidate_limit,omitempty"`
 	// Skip LLM query preparation and final reranking for this request.
-	DisableLlm    bool `protobuf:"varint,7,opt,name=disable_llm,json=disableLlm,proto3" json:"disable_llm,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	DisableLlm bool `protobuf:"varint,7,opt,name=disable_llm,json=disableLlm,proto3" json:"disable_llm,omitempty"`
+	// Fresh UUID per search from Go, independent of request tracing. Empty for legacy clients.
+	RecommendationId string `protobuf:"bytes,8,opt,name=recommendation_id,json=recommendationId,proto3" json:"recommendation_id,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *RecommendRequest) Reset() {
@@ -180,6 +182,13 @@ func (x *RecommendRequest) GetDisableLlm() bool {
 		return x.DisableLlm
 	}
 	return false
+}
+
+func (x *RecommendRequest) GetRecommendationId() string {
+	if x != nil {
+		return x.RecommendationId
+	}
+	return ""
 }
 
 type Genre struct {
@@ -1359,7 +1368,7 @@ const file_rag_v1_rag_proto_rawDesc = "" +
 	"_year_fromB\n" +
 	"\n" +
 	"\b_year_toB\r\n" +
-	"\v_min_rating\"\xdd\x02\n" +
+	"\v_min_rating\"\x8a\x03\n" +
 	"\x10RecommendRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x19\n" +
 	"\x05limit\x18\x02 \x01(\rH\x00R\x05limit\x88\x01\x01\x12)\n" +
@@ -1368,7 +1377,8 @@ const file_rag_v1_rag_proto_rawDesc = "" +
 	"\x15generate_explanations\x18\x05 \x01(\bH\x02R\x14generateExplanations\x88\x01\x01\x12,\n" +
 	"\x0fcandidate_limit\x18\x06 \x01(\rH\x03R\x0ecandidateLimit\x88\x01\x01\x12\x1f\n" +
 	"\vdisable_llm\x18\a \x01(\bR\n" +
-	"disableLlmB\b\n" +
+	"disableLlm\x12+\n" +
+	"\x11recommendation_id\x18\b \x01(\tR\x10recommendationIdB\b\n" +
 	"\x06_limitB\v\n" +
 	"\t_strategyB\x18\n" +
 	"\x16_generate_explanationsB\x12\n" +

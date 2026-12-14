@@ -80,8 +80,14 @@ func TestRetrievalOnlyHTTPHistory(t *testing.T) {
 	}
 
 	call(http.MethodPost, "/recommendations", `{"query":"космос","limit":2,"disable_llm":true,"generate_explanations":false}`, &saved)
+	if uuid.Validate(guest.RecommendationID) != nil || uuid.Validate(saved.RecommendationID) != nil ||
+		guest.RecommendationID == saved.RecommendationID || saved.RecommendationID != rag.request.RecommendationID {
+		t.Fatal("missing, reused or mismatched recommendation ID")
+	}
+	expected := guest.StoredRecommendation
+	expected.RecommendationID = saved.RecommendationID
 	if saved.HistoryID == nil || *saved.HistoryID != store.id || store.calls != 1 || !rag.request.DisableLLM ||
-		!reflect.DeepEqual(saved.StoredRecommendation, guest.StoredRecommendation) {
+		!reflect.DeepEqual(saved.StoredRecommendation, expected) {
 		t.Fatalf("saved response = %+v, request = %+v, writes = %d", saved, rag.request, store.calls)
 	}
 

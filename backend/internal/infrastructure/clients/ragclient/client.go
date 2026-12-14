@@ -64,6 +64,7 @@ func (c *RAGClient) Recommend(ctx context.Context, request models.Recommendation
 	defer cancel()
 
 	protoRequest := &ragv1.RecommendRequest{
+		RecommendationId:     request.RecommendationID,
 		Query:                request.Query,
 		Filters:              filtersToProto(request.Filters),
 		Strategy:             request.Strategy,

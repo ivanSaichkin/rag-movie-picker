@@ -29,12 +29,13 @@ type storedWarning struct {
 }
 
 type storedResponse struct {
-	Explanation  *string         `json:"explanation,omitempty"`
-	HasMatches   *bool           `json:"has_matches,omitempty"`
-	Mode         string          `json:"mode"`
-	StrategyUsed string          `json:"strategy_used"`
-	Items        []storedItem    `json:"items"`
-	Warnings     []storedWarning `json:"warnings"`
+	RecommendationID string          `json:"recommendation_id,omitempty"`
+	Explanation      *string         `json:"explanation,omitempty"`
+	HasMatches       *bool           `json:"has_matches,omitempty"`
+	Mode             string          `json:"mode"`
+	StrategyUsed     string          `json:"strategy_used"`
+	Items            []storedItem    `json:"items"`
+	Warnings         []storedWarning `json:"warnings"`
 }
 
 // encodeStoredFilters serializes the domain filters into the column format.
@@ -106,12 +107,13 @@ func storedResponseFromModel(response models.Recommendation) storedResponse {
 	}
 
 	return storedResponse{
-		Mode:         response.Mode,
-		Explanation:  response.Explanation,
-		HasMatches:   response.HasMatches,
-		StrategyUsed: response.StrategyUsed,
-		Items:        items,
-		Warnings:     warnings,
+		RecommendationID: response.RecommendationID,
+		Mode:             response.Mode,
+		Explanation:      response.Explanation,
+		HasMatches:       response.HasMatches,
+		StrategyUsed:     response.StrategyUsed,
+		Items:            items,
+		Warnings:         warnings,
 	}
 }
 
@@ -130,11 +132,12 @@ func storedResponseToModel(response storedResponse) models.Recommendation {
 	}
 
 	return models.Recommendation{
-		Mode:         response.Mode,
-		Explanation:  response.Explanation,
-		HasMatches:   response.HasMatches,
-		StrategyUsed: response.StrategyUsed,
-		Items:        items,
-		Warnings:     warnings,
+		RecommendationID: response.RecommendationID,
+		Mode:             response.Mode,
+		Explanation:      response.Explanation,
+		HasMatches:       response.HasMatches,
+		StrategyUsed:     response.StrategyUsed,
+		Items:            items,
+		Warnings:         warnings,
 	}
 }

@@ -5,6 +5,7 @@ package recommendation
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 
 	"github.com/google/uuid"
@@ -80,11 +81,17 @@ func (s *Service) recommend(ctx context.Context, userID *uuid.UUID, request mode
 	}
 	request.Limit = &limit
 
+	id, err := uuid.NewRandom()
+	if err != nil {
+		return models.RecommendationResult{}, fmt.Errorf("generate recommendation ID: %w", err)
+	}
+	request.RecommendationID = id.String()
 	response, err := s.rag.Recommend(ctx, request)
 	if err != nil {
 		return models.RecommendationResult{}, err
 	}
 
+	response.RecommendationID = request.RecommendationID
 	result := models.RecommendationResult{Response: response}
 	if userID == nil {
 		return result, nil

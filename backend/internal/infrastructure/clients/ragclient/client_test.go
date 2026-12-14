@@ -313,8 +313,9 @@ func TestRecommendMapsRequestAndResponse(t *testing.T) {
 	strategy := "hybrid"
 	generate := false
 	response, err := client.Recommend(context.Background(), models.RecommendationRequest{
-		Query: "космос",
-		Limit: &limit,
+		RecommendationID: "issued-id",
+		Query:            "космос",
+		Limit:            &limit,
 		Filters: models.Filters{
 			GenreIDs:  []int64{878},
 			YearFrom:  &yearFrom,
@@ -344,6 +345,9 @@ func TestRecommendMapsRequestAndResponse(t *testing.T) {
 	request := server.capturedRecommend()
 	if request == nil {
 		t.Fatal("server did not receive the request")
+	}
+	if request.GetRecommendationId() != "issued-id" {
+		t.Fatal("missing recommendation ID")
 	}
 	if request.GetQuery() != "космос" || request.GetLimit() != 5 {
 		t.Fatalf("request = query %q, limit %d", request.GetQuery(), request.GetLimit())

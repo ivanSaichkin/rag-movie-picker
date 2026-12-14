@@ -112,6 +112,25 @@ func sampleResponse() models.Recommendation {
 	}
 }
 
+func TestRepeatedGuestSearchesHaveIndependentIDs(t *testing.T) {
+	rag := &fakeRAG{response: sampleResponse()}
+	history := &fakeHistory{}
+	service := newService(&fakeCatalog{catalog: catalogFixture()}, rag, history)
+	request := models.RecommendationRequest{Query: "space", RecommendationID: "trace"}
+	var previous string
+	for range 2 {
+		result, err := service.RecommendGuest(t.Context(), request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id := result.Response.RecommendationID
+		if uuid.Validate(id) != nil || id == previous || id != rag.request.RecommendationID || history.calls != 0 {
+			t.Fatalf("guest recommendation ID %q, previous %q, sent %q, history calls %d", id, previous, rag.request.RecommendationID, history.calls)
+		}
+		previous = id
+	}
+}
+
 func TestRecommendResolvesLimitAndStoresHistory(t *testing.T) {
 	historyID := uuid.New()
 	catalog := &fakeCatalog{catalog: catalogFixture()}
@@ -136,6 +155,9 @@ func TestRecommendResolvesLimitAndStoresHistory(t *testing.T) {
 
 	if history.calls != 1 {
 		t.Fatalf("history calls = %d", history.calls)
+	}
+	if id := rag.request.RecommendationID; id == "" || id != result.Response.RecommendationID || id != history.entry.Response.RecommendationID {
+		t.Fatal("recommendation ID missing or changed")
 	}
 	if history.entry.UserID != testUserID || history.entry.Query != "космос" || history.entry.RequestedLimit != 10 {
 		t.Fatalf("history entry = %+v", history.entry)

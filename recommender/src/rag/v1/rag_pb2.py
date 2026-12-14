@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x10rag/v1/rag.proto\x12\x06rag.v1\"\x8c\x01\n\x07\x46ilters\x12\x11\n\tgenre_ids\x18\x01 \x03(\x03\x12\x16\n\tyear_from\x18\x02 \x01(\x05H\x00\x88\x01\x01\x12\x14\n\x07year_to\x18\x03 \x01(\x05H\x01\x88\x01\x01\x12\x17\n\nmin_rating\x18\x04 \x01(\x01H\x02\x88\x01\x01\x42\x0c\n\n_year_fromB\n\n\x08_year_toB\r\n\x0b_min_rating\"\x8a\x02\n\x10RecommendRequest\x12\r\n\x05query\x18\x01 \x01(\t\x12\x12\n\x05limit\x18\x02 \x01(\rH\x00\x88\x01\x01\x12 \n\x07\x66ilters\x18\x03 \x01(\x0b\x32\x0f.rag.v1.Filters\x12\x15\n\x08strategy\x18\x04 \x01(\tH\x01\x88\x01\x01\x12\"\n\x15generate_explanations\x18\x05 \x01(\x08H\x02\x88\x01\x01\x12\x1c\n\x0f\x63\x61ndidate_limit\x18\x06 \x01(\rH\x03\x88\x01\x01\x12\x13\n\x0b\x64isable_llm\x18\x07 \x01(\x08\x42\x08\n\x06_limitB\x0b\n\t_strategyB\x18\n\x16_generate_explanationsB\x12\n\x10_candidate_limit\"!\n\x05Genre\x12\n\n\x02id\x18\x01 \x01(\x03\x12\x0c\n\x04name\x18\x02 \x01(\t\"\xa9\x01\n\x05Movie\x12\x10\n\x08movie_id\x18\x01 \x01(\x03\x12\r\n\x05title\x18\x02 \x01(\t\x12\x11\n\x04year\x18\x03 \x01(\x05H\x00\x88\x01\x01\x12\x1d\n\x06genres\x18\x04 \x03(\x0b\x32\r.rag.v1.Genre\x12\x13\n\x06rating\x18\x05 \x01(\x01H\x01\x88\x01\x01\x12\x12\n\nvote_count\x18\x06 \x01(\x03\x12\x10\n\x08overview\x18\x07 \x01(\tB\x07\n\x05_yearB\t\n\x07_rating\"N\n\x0eRecommendation\x12\x1c\n\x05movie\x18\x01 \x01(\x0b\x32\r.rag.v1.Movie\x12\x13\n\x06reason\x18\x02 \x01(\tH\x00\x88\x01\x01\x42\t\n\x07_reason\"(\n\x07Warning\x12\x0c\n\x04\x63ode\x18\x01 \x01(\t\x12\x0f\n\x07message\x18\x02 \x01(\t\"\xd6\x01\n\x11RecommendResponse\x12\x0c\n\x04mode\x18\x01 \x01(\t\x12\x15\n\rstrategy_used\x18\x02 \x01(\t\x12%\n\x05items\x18\x03 \x03(\x0b\x32\x16.rag.v1.Recommendation\x12!\n\x08warnings\x18\x04 \x03(\x0b\x32\x0f.rag.v1.Warning\x12\x18\n\x0b\x65xplanation\x18\x05 \x01(\tH\x00\x88\x01\x01\x12\x18\n\x0bhas_matches\x18\x06 \x01(\x08H\x01\x88\x01\x01\x42\x0e\n\x0c_explanationB\x0e\n\x0c_has_matches\"#\n\x0fGetMovieRequest\x12\x10\n\x08movie_id\x18\x01 \x01(\x03\"\x13\n\x11GetCatalogRequest\"\x83\x02\n\x07\x43\x61talog\x12\x1d\n\x06genres\x18\x01 \x03(\x0b\x32\r.rag.v1.Genre\x12\x13\n\x0bmovie_count\x18\x02 \x01(\r\x12\x16\n\tyear_from\x18\x03 \x01(\x05H\x00\x88\x01\x01\x12\x14\n\x07year_to\x18\x04 \x01(\x05H\x01\x88\x01\x01\x12\x17\n\x0f\x64\x65\x66\x61ult_results\x18\x05 \x01(\r\x12\x13\n\x0bmax_results\x18\x06 \x01(\r\x12\x1c\n\x14\x61vailable_strategies\x18\x07 \x03(\t\x12\x18\n\x10\x64\x65\x66\x61ult_strategy\x18\x08 \x01(\t\x12\x16\n\x0emax_candidates\x18\t \x01(\rB\x0c\n\n_year_fromB\n\n\x08_year_to\"B\n\x13\x44iagnosticCandidate\x12\x1c\n\x05movie\x18\x01 \x01(\x0b\x32\r.rag.v1.Movie\x12\r\n\x05score\x18\x02 \x01(\x01\"\xbe\x03\n\x0e\x43\x61ndidateScore\x12\x10\n\x08movie_id\x18\x01 \x01(\x03\x12\x12\n\ninput_rank\x18\x02 \x01(\r\x12\x36\n\x08\x66\x65\x61tures\x18\x03 \x03(\x0b\x32$.rag.v1.CandidateScore.FeaturesEntry\x12\x13\n\x0b\x66inal_score\x18\x04 \x01(\x01\x12\x1f\n\x12supplemental_genre\x18\x05 \x01(\x03H\x00\x88\x01\x01\x12\x16\n\x0ematched_genres\x18\x06 \x03(\x03\x12\x16\n\tbm25_rank\x18\x07 \x01(\rH\x01\x88\x01\x01\x12\x17\n\nbm25_score\x18\x08 \x01(\x01H\x02\x88\x01\x01\x12\x14\n\x07\x65\x35_rank\x18\t \x01(\rH\x03\x88\x01\x01\x12\x15\n\x08\x65\x35_score\x18\n \x01(\x01H\x04\x88\x01\x01\x12\x16\n\trrf_score\x18\x0b \x01(\x01H\x05\x88\x01\x01\x1a/\n\rFeaturesEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\x01:\x02\x38\x01\x42\x15\n\x13_supplemental_genreB\x0c\n\n_bm25_rankB\r\n\x0b_bm25_scoreB\n\n\x08_e5_rankB\x0b\n\t_e5_scoreB\x0c\n\n_rrf_score\"\x19\n\nGenreGroup\x12\x0b\n\x03ids\x18\x01 \x03(\x03\"\x8a\x02\n\x0cRankingTrace\x12\x0f\n\x07version\x18\x01 \x01(\t\x12\x32\n\x07weights\x18\x02 \x03(\x0b\x32!.rag.v1.RankingTrace.WeightsEntry\x12$\n\x04pool\x18\x03 \x03(\x0b\x32\x16.rag.v1.CandidateScore\x12(\n\x0cgenre_groups\x18\x04 \x03(\x0b\x32\x12.rag.v1.GenreGroup\x12\r\n\x05rrf_k\x18\x05 \x01(\r\x12\x13\n\x0b\x62m25_weight\x18\x06 \x01(\x01\x12\x11\n\te5_weight\x18\x07 \x01(\x01\x1a.\n\x0cWeightsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\x01:\x02\x38\x01\"\xa9\x01\n\nLLMAttempt\x12\x0f\n\x07\x61ttempt\x18\x01 \x01(\r\x12\x12\n\nelapsed_ms\x18\x02 \x01(\x01\x12\x18\n\x0bhttp_status\x18\x03 \x01(\rH\x00\x88\x01\x01\x12\x19\n\x11provider_response\x18\x04 \x01(\t\x12\x0f\n\x07\x63ontent\x18\x05 \x01(\t\x12\r\n\x05\x65rror\x18\x06 \x01(\t\x12\x11\n\ttruncated\x18\x07 \x01(\x08\x42\x0e\n\x0c_http_status\"\xa2\x01\n\x0cLLMCallTrace\x12\r\n\x05stage\x18\x01 \x01(\t\x12\x14\n\x0crequest_json\x18\x02 \x01(\t\x12\x12\n\nelapsed_ms\x18\x03 \x01(\x01\x12\x18\n\x10validation_error\x18\x04 \x01(\t\x12$\n\x08\x61ttempts\x18\x05 \x03(\x0b\x32\x12.rag.v1.LLMAttempt\x12\x19\n\x11request_truncated\x18\x06 \x01(\x08\"\xc4\x02\n\x12RequestDiagnostics\x12!\n\x19requested_candidate_limit\x18\x01 \x01(\r\x12/\n\ncandidates\x18\x02 \x03(\x0b\x32\x1b.rag.v1.DiagnosticCandidate\x12\x19\n\x11llm_candidate_ids\x18\x03 \x03(\x03\x12\'\n\tllm_calls\x18\x04 \x03(\x0b\x32\x14.rag.v1.LLMCallTrace\x12=\n\ntimings_ms\x18\x05 \x03(\x0b\x32).rag.v1.RequestDiagnostics.TimingsMsEntry\x12%\n\x07ranking\x18\x06 \x01(\x0b\x32\x14.rag.v1.RankingTrace\x1a\x30\n\x0eTimingsMsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\x01:\x02\x38\x01\"\xa3\x01\n\x18RecommendationInspection\x12+\n\x08response\x18\x01 \x01(\x0b\x32\x19.rag.v1.RecommendResponse\x12/\n\x0b\x64iagnostics\x18\x02 \x01(\x0b\x32\x1a.rag.v1.RequestDiagnostics\x12\x12\n\nerror_code\x18\x03 \x01(\t\x12\x15\n\rerror_message\x18\x04 \x01(\t2\x91\x02\n\nRagService\x12@\n\tRecommend\x12\x18.rag.v1.RecommendRequest\x1a\x19.rag.v1.RecommendResponse\x12\x32\n\x08GetMovie\x12\x17.rag.v1.GetMovieRequest\x1a\r.rag.v1.Movie\x12\x38\n\nGetCatalog\x12\x19.rag.v1.GetCatalogRequest\x1a\x0f.rag.v1.Catalog\x12S\n\x15InspectRecommendation\x12\x18.rag.v1.RecommendRequest\x1a .rag.v1.RecommendationInspectionBBZ@github.com/ivanSaichkin/rag-movie-picker/pkg/ragapi/rag/v1;ragv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x10rag/v1/rag.proto\x12\x06rag.v1\"\x8c\x01\n\x07\x46ilters\x12\x11\n\tgenre_ids\x18\x01 \x03(\x03\x12\x16\n\tyear_from\x18\x02 \x01(\x05H\x00\x88\x01\x01\x12\x14\n\x07year_to\x18\x03 \x01(\x05H\x01\x88\x01\x01\x12\x17\n\nmin_rating\x18\x04 \x01(\x01H\x02\x88\x01\x01\x42\x0c\n\n_year_fromB\n\n\x08_year_toB\r\n\x0b_min_rating\"\xa5\x02\n\x10RecommendRequest\x12\r\n\x05query\x18\x01 \x01(\t\x12\x12\n\x05limit\x18\x02 \x01(\rH\x00\x88\x01\x01\x12 \n\x07\x66ilters\x18\x03 \x01(\x0b\x32\x0f.rag.v1.Filters\x12\x15\n\x08strategy\x18\x04 \x01(\tH\x01\x88\x01\x01\x12\"\n\x15generate_explanations\x18\x05 \x01(\x08H\x02\x88\x01\x01\x12\x1c\n\x0f\x63\x61ndidate_limit\x18\x06 \x01(\rH\x03\x88\x01\x01\x12\x13\n\x0b\x64isable_llm\x18\x07 \x01(\x08\x12\x19\n\x11recommendation_id\x18\x08 \x01(\tB\x08\n\x06_limitB\x0b\n\t_strategyB\x18\n\x16_generate_explanationsB\x12\n\x10_candidate_limit\"!\n\x05Genre\x12\n\n\x02id\x18\x01 \x01(\x03\x12\x0c\n\x04name\x18\x02 \x01(\t\"\xa9\x01\n\x05Movie\x12\x10\n\x08movie_id\x18\x01 \x01(\x03\x12\r\n\x05title\x18\x02 \x01(\t\x12\x11\n\x04year\x18\x03 \x01(\x05H\x00\x88\x01\x01\x12\x1d\n\x06genres\x18\x04 \x03(\x0b\x32\r.rag.v1.Genre\x12\x13\n\x06rating\x18\x05 \x01(\x01H\x01\x88\x01\x01\x12\x12\n\nvote_count\x18\x06 \x01(\x03\x12\x10\n\x08overview\x18\x07 \x01(\tB\x07\n\x05_yearB\t\n\x07_rating\"N\n\x0eRecommendation\x12\x1c\n\x05movie\x18\x01 \x01(\x0b\x32\r.rag.v1.Movie\x12\x13\n\x06reason\x18\x02 \x01(\tH\x00\x88\x01\x01\x42\t\n\x07_reason\"(\n\x07Warning\x12\x0c\n\x04\x63ode\x18\x01 \x01(\t\x12\x0f\n\x07message\x18\x02 \x01(\t\"\xd6\x01\n\x11RecommendResponse\x12\x0c\n\x04mode\x18\x01 \x01(\t\x12\x15\n\rstrategy_used\x18\x02 \x01(\t\x12%\n\x05items\x18\x03 \x03(\x0b\x32\x16.rag.v1.Recommendation\x12!\n\x08warnings\x18\x04 \x03(\x0b\x32\x0f.rag.v1.Warning\x12\x18\n\x0b\x65xplanation\x18\x05 \x01(\tH\x00\x88\x01\x01\x12\x18\n\x0bhas_matches\x18\x06 \x01(\x08H\x01\x88\x01\x01\x42\x0e\n\x0c_explanationB\x0e\n\x0c_has_matches\"#\n\x0fGetMovieRequest\x12\x10\n\x08movie_id\x18\x01 \x01(\x03\"\x13\n\x11GetCatalogRequest\"\x83\x02\n\x07\x43\x61talog\x12\x1d\n\x06genres\x18\x01 \x03(\x0b\x32\r.rag.v1.Genre\x12\x13\n\x0bmovie_count\x18\x02 \x01(\r\x12\x16\n\tyear_from\x18\x03 \x01(\x05H\x00\x88\x01\x01\x12\x14\n\x07year_to\x18\x04 \x01(\x05H\x01\x88\x01\x01\x12\x17\n\x0f\x64\x65\x66\x61ult_results\x18\x05 \x01(\r\x12\x13\n\x0bmax_results\x18\x06 \x01(\r\x12\x1c\n\x14\x61vailable_strategies\x18\x07 \x03(\t\x12\x18\n\x10\x64\x65\x66\x61ult_strategy\x18\x08 \x01(\t\x12\x16\n\x0emax_candidates\x18\t \x01(\rB\x0c\n\n_year_fromB\n\n\x08_year_to\"B\n\x13\x44iagnosticCandidate\x12\x1c\n\x05movie\x18\x01 \x01(\x0b\x32\r.rag.v1.Movie\x12\r\n\x05score\x18\x02 \x01(\x01\"\xbe\x03\n\x0e\x43\x61ndidateScore\x12\x10\n\x08movie_id\x18\x01 \x01(\x03\x12\x12\n\ninput_rank\x18\x02 \x01(\r\x12\x36\n\x08\x66\x65\x61tures\x18\x03 \x03(\x0b\x32$.rag.v1.CandidateScore.FeaturesEntry\x12\x13\n\x0b\x66inal_score\x18\x04 \x01(\x01\x12\x1f\n\x12supplemental_genre\x18\x05 \x01(\x03H\x00\x88\x01\x01\x12\x16\n\x0ematched_genres\x18\x06 \x03(\x03\x12\x16\n\tbm25_rank\x18\x07 \x01(\rH\x01\x88\x01\x01\x12\x17\n\nbm25_score\x18\x08 \x01(\x01H\x02\x88\x01\x01\x12\x14\n\x07\x65\x35_rank\x18\t \x01(\rH\x03\x88\x01\x01\x12\x15\n\x08\x65\x35_score\x18\n \x01(\x01H\x04\x88\x01\x01\x12\x16\n\trrf_score\x18\x0b \x01(\x01H\x05\x88\x01\x01\x1a/\n\rFeaturesEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\x01:\x02\x38\x01\x42\x15\n\x13_supplemental_genreB\x0c\n\n_bm25_rankB\r\n\x0b_bm25_scoreB\n\n\x08_e5_rankB\x0b\n\t_e5_scoreB\x0c\n\n_rrf_score\"\x19\n\nGenreGroup\x12\x0b\n\x03ids\x18\x01 \x03(\x03\"\x8a\x02\n\x0cRankingTrace\x12\x0f\n\x07version\x18\x01 \x01(\t\x12\x32\n\x07weights\x18\x02 \x03(\x0b\x32!.rag.v1.RankingTrace.WeightsEntry\x12$\n\x04pool\x18\x03 \x03(\x0b\x32\x16.rag.v1.CandidateScore\x12(\n\x0cgenre_groups\x18\x04 \x03(\x0b\x32\x12.rag.v1.GenreGroup\x12\r\n\x05rrf_k\x18\x05 \x01(\r\x12\x13\n\x0b\x62m25_weight\x18\x06 \x01(\x01\x12\x11\n\te5_weight\x18\x07 \x01(\x01\x1a.\n\x0cWeightsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\x01:\x02\x38\x01\"\xa9\x01\n\nLLMAttempt\x12\x0f\n\x07\x61ttempt\x18\x01 \x01(\r\x12\x12\n\nelapsed_ms\x18\x02 \x01(\x01\x12\x18\n\x0bhttp_status\x18\x03 \x01(\rH\x00\x88\x01\x01\x12\x19\n\x11provider_response\x18\x04 \x01(\t\x12\x0f\n\x07\x63ontent\x18\x05 \x01(\t\x12\r\n\x05\x65rror\x18\x06 \x01(\t\x12\x11\n\ttruncated\x18\x07 \x01(\x08\x42\x0e\n\x0c_http_status\"\xa2\x01\n\x0cLLMCallTrace\x12\r\n\x05stage\x18\x01 \x01(\t\x12\x14\n\x0crequest_json\x18\x02 \x01(\t\x12\x12\n\nelapsed_ms\x18\x03 \x01(\x01\x12\x18\n\x10validation_error\x18\x04 \x01(\t\x12$\n\x08\x61ttempts\x18\x05 \x03(\x0b\x32\x12.rag.v1.LLMAttempt\x12\x19\n\x11request_truncated\x18\x06 \x01(\x08\"\xc4\x02\n\x12RequestDiagnostics\x12!\n\x19requested_candidate_limit\x18\x01 \x01(\r\x12/\n\ncandidates\x18\x02 \x03(\x0b\x32\x1b.rag.v1.DiagnosticCandidate\x12\x19\n\x11llm_candidate_ids\x18\x03 \x03(\x03\x12\'\n\tllm_calls\x18\x04 \x03(\x0b\x32\x14.rag.v1.LLMCallTrace\x12=\n\ntimings_ms\x18\x05 \x03(\x0b\x32).rag.v1.RequestDiagnostics.TimingsMsEntry\x12%\n\x07ranking\x18\x06 \x01(\x0b\x32\x14.rag.v1.RankingTrace\x1a\x30\n\x0eTimingsMsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\x01:\x02\x38\x01\"\xa3\x01\n\x18RecommendationInspection\x12+\n\x08response\x18\x01 \x01(\x0b\x32\x19.rag.v1.RecommendResponse\x12/\n\x0b\x64iagnostics\x18\x02 \x01(\x0b\x32\x1a.rag.v1.RequestDiagnostics\x12\x12\n\nerror_code\x18\x03 \x01(\t\x12\x15\n\rerror_message\x18\x04 \x01(\t2\x91\x02\n\nRagService\x12@\n\tRecommend\x12\x18.rag.v1.RecommendRequest\x1a\x19.rag.v1.RecommendResponse\x12\x32\n\x08GetMovie\x12\x17.rag.v1.GetMovieRequest\x1a\r.rag.v1.Movie\x12\x38\n\nGetCatalog\x12\x19.rag.v1.GetCatalogRequest\x1a\x0f.rag.v1.Catalog\x12S\n\x15InspectRecommendation\x12\x18.rag.v1.RecommendRequest\x1a .rag.v1.RecommendationInspectionBBZ@github.com/ivanSaichkin/rag-movie-picker/pkg/ragapi/rag/v1;ragv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -41,45 +41,45 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_FILTERS']._serialized_start=29
   _globals['_FILTERS']._serialized_end=169
   _globals['_RECOMMENDREQUEST']._serialized_start=172
-  _globals['_RECOMMENDREQUEST']._serialized_end=438
-  _globals['_GENRE']._serialized_start=440
-  _globals['_GENRE']._serialized_end=473
-  _globals['_MOVIE']._serialized_start=476
-  _globals['_MOVIE']._serialized_end=645
-  _globals['_RECOMMENDATION']._serialized_start=647
-  _globals['_RECOMMENDATION']._serialized_end=725
-  _globals['_WARNING']._serialized_start=727
-  _globals['_WARNING']._serialized_end=767
-  _globals['_RECOMMENDRESPONSE']._serialized_start=770
-  _globals['_RECOMMENDRESPONSE']._serialized_end=984
-  _globals['_GETMOVIEREQUEST']._serialized_start=986
-  _globals['_GETMOVIEREQUEST']._serialized_end=1021
-  _globals['_GETCATALOGREQUEST']._serialized_start=1023
-  _globals['_GETCATALOGREQUEST']._serialized_end=1042
-  _globals['_CATALOG']._serialized_start=1045
-  _globals['_CATALOG']._serialized_end=1304
-  _globals['_DIAGNOSTICCANDIDATE']._serialized_start=1306
-  _globals['_DIAGNOSTICCANDIDATE']._serialized_end=1372
-  _globals['_CANDIDATESCORE']._serialized_start=1375
-  _globals['_CANDIDATESCORE']._serialized_end=1821
-  _globals['_CANDIDATESCORE_FEATURESENTRY']._serialized_start=1683
-  _globals['_CANDIDATESCORE_FEATURESENTRY']._serialized_end=1730
-  _globals['_GENREGROUP']._serialized_start=1823
-  _globals['_GENREGROUP']._serialized_end=1848
-  _globals['_RANKINGTRACE']._serialized_start=1851
-  _globals['_RANKINGTRACE']._serialized_end=2117
-  _globals['_RANKINGTRACE_WEIGHTSENTRY']._serialized_start=2071
-  _globals['_RANKINGTRACE_WEIGHTSENTRY']._serialized_end=2117
-  _globals['_LLMATTEMPT']._serialized_start=2120
-  _globals['_LLMATTEMPT']._serialized_end=2289
-  _globals['_LLMCALLTRACE']._serialized_start=2292
-  _globals['_LLMCALLTRACE']._serialized_end=2454
-  _globals['_REQUESTDIAGNOSTICS']._serialized_start=2457
-  _globals['_REQUESTDIAGNOSTICS']._serialized_end=2781
-  _globals['_REQUESTDIAGNOSTICS_TIMINGSMSENTRY']._serialized_start=2733
-  _globals['_REQUESTDIAGNOSTICS_TIMINGSMSENTRY']._serialized_end=2781
-  _globals['_RECOMMENDATIONINSPECTION']._serialized_start=2784
-  _globals['_RECOMMENDATIONINSPECTION']._serialized_end=2947
-  _globals['_RAGSERVICE']._serialized_start=2950
-  _globals['_RAGSERVICE']._serialized_end=3223
+  _globals['_RECOMMENDREQUEST']._serialized_end=465
+  _globals['_GENRE']._serialized_start=467
+  _globals['_GENRE']._serialized_end=500
+  _globals['_MOVIE']._serialized_start=503
+  _globals['_MOVIE']._serialized_end=672
+  _globals['_RECOMMENDATION']._serialized_start=674
+  _globals['_RECOMMENDATION']._serialized_end=752
+  _globals['_WARNING']._serialized_start=754
+  _globals['_WARNING']._serialized_end=794
+  _globals['_RECOMMENDRESPONSE']._serialized_start=797
+  _globals['_RECOMMENDRESPONSE']._serialized_end=1011
+  _globals['_GETMOVIEREQUEST']._serialized_start=1013
+  _globals['_GETMOVIEREQUEST']._serialized_end=1048
+  _globals['_GETCATALOGREQUEST']._serialized_start=1050
+  _globals['_GETCATALOGREQUEST']._serialized_end=1069
+  _globals['_CATALOG']._serialized_start=1072
+  _globals['_CATALOG']._serialized_end=1331
+  _globals['_DIAGNOSTICCANDIDATE']._serialized_start=1333
+  _globals['_DIAGNOSTICCANDIDATE']._serialized_end=1399
+  _globals['_CANDIDATESCORE']._serialized_start=1402
+  _globals['_CANDIDATESCORE']._serialized_end=1848
+  _globals['_CANDIDATESCORE_FEATURESENTRY']._serialized_start=1710
+  _globals['_CANDIDATESCORE_FEATURESENTRY']._serialized_end=1757
+  _globals['_GENREGROUP']._serialized_start=1850
+  _globals['_GENREGROUP']._serialized_end=1875
+  _globals['_RANKINGTRACE']._serialized_start=1878
+  _globals['_RANKINGTRACE']._serialized_end=2144
+  _globals['_RANKINGTRACE_WEIGHTSENTRY']._serialized_start=2098
+  _globals['_RANKINGTRACE_WEIGHTSENTRY']._serialized_end=2144
+  _globals['_LLMATTEMPT']._serialized_start=2147
+  _globals['_LLMATTEMPT']._serialized_end=2316
+  _globals['_LLMCALLTRACE']._serialized_start=2319
+  _globals['_LLMCALLTRACE']._serialized_end=2481
+  _globals['_REQUESTDIAGNOSTICS']._serialized_start=2484
+  _globals['_REQUESTDIAGNOSTICS']._serialized_end=2808
+  _globals['_REQUESTDIAGNOSTICS_TIMINGSMSENTRY']._serialized_start=2760
+  _globals['_REQUESTDIAGNOSTICS_TIMINGSMSENTRY']._serialized_end=2808
+  _globals['_RECOMMENDATIONINSPECTION']._serialized_start=2811
+  _globals['_RECOMMENDATIONINSPECTION']._serialized_end=2974
+  _globals['_RAGSERVICE']._serialized_start=2977
+  _globals['_RAGSERVICE']._serialized_end=3250
 # @@protoc_insertion_point(module_scope)

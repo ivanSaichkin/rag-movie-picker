@@ -52,12 +52,13 @@ type RecommendationItem struct {
 
 // StoredRecommendation is the search answer that is also kept in the history.
 type StoredRecommendation struct {
-	Explanation  *string              `json:"explanation,omitempty"`
-	HasMatches   *bool                `json:"has_matches,omitempty"`
-	Mode         string               `json:"mode"`
-	StrategyUsed string               `json:"strategy_used"`
-	Items        []RecommendationItem `json:"items"`
-	Warnings     []WarningResponse    `json:"warnings"`
+	RecommendationID string               `json:"recommendation_id,omitempty"`
+	Explanation      *string              `json:"explanation,omitempty"`
+	HasMatches       *bool                `json:"has_matches,omitempty"`
+	Mode             string               `json:"mode"`
+	StrategyUsed     string               `json:"strategy_used"`
+	Items            []RecommendationItem `json:"items"`
+	Warnings         []WarningResponse    `json:"warnings"`
 }
 
 // RecommendationResponse is the answer of POST /recommendations. The history
@@ -92,12 +93,13 @@ func newStoredRecommendation(response models.Recommendation) StoredRecommendatio
 	}
 
 	return StoredRecommendation{
-		Mode:         response.Mode,
-		Explanation:  response.Explanation,
-		HasMatches:   response.HasMatches,
-		StrategyUsed: response.StrategyUsed,
-		Items:        items,
-		Warnings:     warnings,
+		RecommendationID: response.RecommendationID,
+		Mode:             response.Mode,
+		Explanation:      response.Explanation,
+		HasMatches:       response.HasMatches,
+		StrategyUsed:     response.StrategyUsed,
+		Items:            items,
+		Warnings:         warnings,
 	}
 }
 

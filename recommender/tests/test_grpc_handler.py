@@ -92,12 +92,16 @@ def channel_for_handler():
 
 
 @pytest.mark.integration
-def test_catalog_and_recommend_over_grpc(index, channel_for_handler):
+def test_catalog_and_recommend_over_grpc(index, channel_for_handler, tmp_path, monkeypatch):
+    journal = tmp_path / "impressions.jsonl"
+    monkeypatch.setenv("MOVIE_RAG_IMPRESSIONS_PATH", str(journal))
+    key = "11073c44-dbfa-4bbd-8d42-64a1354ef9a9"
     stub = channel_for_handler(build_handler(*index))
     catalog = stub.GetCatalog(pb.GetCatalogRequest(), timeout=5)
     assert catalog.movie_count == 1 and catalog.genres[0].id == 878 and catalog.year_from == 2010
     assert catalog.default_results == 2 and list(catalog.available_strategies) == ["bm25"]
-    response = stub.Recommend(pb.RecommendRequest(query="films", filters=pb.Filters(genre_ids=[878])), timeout=5)
+    request = pb.RecommendRequest(query="films", filters=pb.Filters(genre_ids=[878]), recommendation_id=key)
+    response = stub.Recommend(request, timeout=5)
     assert response.mode == "retrieval_only" and response.strategy_used == "bm25"
     assert response.items[0].movie.title == "Film" and response.items[0].movie.genres == catalog.genres
     assert not response.HasField("has_matches") and not response.items[0].HasField("reason")
@@ -107,6 +111,9 @@ def test_catalog_and_recommend_over_grpc(index, channel_for_handler):
     assert inspected.diagnostics.candidates[0].movie.title == "Film"
     assert not inspected.diagnostics.llm_calls
     empty = stub.Recommend(pb.RecommendRequest(query="unmatched"), timeout=5)
+    row = json.loads(journal.read_text())
+    assert row["recommendation_id"] == key and row["movie_id"] == response.items[0].movie.movie_id
+    assert row["filters"]["genre_ids"] == [878]
     assert empty.mode == "empty" and empty.HasField("has_matches") and not empty.has_matches
     assert empty.HasField("explanation") and empty.warnings[0].code == "NO_MATCHES"
     for request in (pb.RecommendRequest(query="x", limit=0), pb.RecommendRequest(query="x", strategy="hybrid")):

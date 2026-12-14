@@ -1,9 +1,12 @@
 import logging
+import os
 from dataclasses import asdict
+from pathlib import Path
 from time import monotonic
 
 import grpc
 
+from movie_rag.adapters.impressions import ImpressionJournal
 from movie_rag.adapters.storage import MovieReader
 from movie_rag.diagnostics import Diagnostics
 from movie_rag.models import Filters, RecommendRequest, RecommendResponse
@@ -46,6 +49,8 @@ class RagHandler(rpc.RagServiceServicer):
         self._movie_reader = movie_reader
         self._genre_ids = {genre.id for genre in catalog.genres}
         self._timeout_seconds = timeout_seconds
+        path = os.getenv("MOVIE_RAG_IMPRESSIONS_PATH")
+        self._journal = ImpressionJournal(Path(path)) if path else None
 
     def GetCatalog(self, request: pb.GetCatalogRequest, context: grpc.ServicerContext) -> pb.Catalog:
         return self._catalog
@@ -72,8 +77,9 @@ class RagHandler(rpc.RagServiceServicer):
         started = monotonic()
         request_id = dict(context.invocation_metadata()).get("x-request-id", "")
         self._check_context(context, started)
+        trace = Diagnostics() if self._journal else None
         try:
-            response = self._recommend(request, context, started)
+            response = self._recommend(request, context, started, trace)
         except InvalidRecommendationRequest as exc:
             context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(exc))
         except (OSError, RuntimeError) as exc:
@@ -83,6 +89,18 @@ class RagHandler(rpc.RagServiceServicer):
             logger.exception("Recommendation failed, request_id=%r", request_id)
             context.abort(grpc.StatusCode.INTERNAL, "Internal service error")
         self._check_context(context, started)
+        if self._journal and trace and response.items:
+            try:
+                self._journal.record(
+                    request.recommendation_id,
+                    request_from_proto(request),
+                    trace,
+                    mode=response.mode,
+                    strategy=response.strategy_used,
+                    movie_ids=[item.movie.movie_id for item in response.items],
+                )
+            except Exception:
+                logger.exception("Impression write failed, request_id=%r", request_id)
         logger.info("Recommend request_id=%r mode=%s elapsed_ms=%.0f", request_id, response.mode, (monotonic() - started) * 1000)
         return response
 

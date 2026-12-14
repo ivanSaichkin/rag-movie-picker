@@ -70,8 +70,9 @@ func sampleRecommendationResult() models.RecommendationResult {
 	return models.RecommendationResult{
 		HistoryID: &historyID,
 		Response: models.Recommendation{
-			Mode:         "generated",
-			StrategyUsed: "hybrid",
+			RecommendationID: "issued-id",
+			Mode:             "generated",
+			StrategyUsed:     "hybrid",
 			Items: []models.RecommendedMovie{{
 				Movie: models.MovieCard{
 					MovieID:   603,
@@ -98,6 +99,9 @@ func TestRecommendationReturnsResult(t *testing.T) {
 	testutils.RequireStatus(t, recorder, http.StatusOK)
 
 	response := testutils.DecodeJSON[dto.RecommendationResponse](t, recorder)
+	if response.RecommendationID != "issued-id" {
+		t.Fatal("missing recommendation_id")
+	}
 	if response.HistoryID == nil {
 		t.Fatal("history_id is missing")
 	}

@@ -8,6 +8,7 @@ const WarningHistoryNotSaved = "HISTORY_NOT_SAVED"
 
 // RecommendationRequest is the validated request passed to the RAG service.
 type RecommendationRequest struct {
+	RecommendationID     string
 	ChatID               *uuid.UUID
 	Query                string
 	Limit                *int
@@ -32,12 +33,13 @@ type Warning struct {
 // Recommendation is the RAG answer: the mode, the strategy that actually ran,
 // the selected movies and warnings.
 type Recommendation struct {
-	Explanation  *string
-	HasMatches   *bool
-	Mode         string
-	StrategyUsed string
-	Items        []RecommendedMovie
-	Warnings     []Warning
+	RecommendationID string
+	Explanation      *string
+	HasMatches       *bool
+	Mode             string
+	StrategyUsed     string
+	Items            []RecommendedMovie
+	Warnings         []Warning
 }
 
 // RecommendationResult is the recommendation plus the history identifier when
