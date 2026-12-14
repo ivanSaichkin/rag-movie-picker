@@ -22,6 +22,7 @@ class Recommender:
         *,
         movie_count: int,
         ranker: LLMRanker | None = None,
+        query_preparer: Callable[[str], str] | None = None,
     ) -> None:
         if movie_count < 0:
             raise ValueError("movie_count must be nonnegative")
@@ -29,6 +30,7 @@ class Recommender:
         self._settings = settings
         self._movie_count = movie_count
         self._ranker = ranker
+        self._query_preparer = query_preparer
 
     def recommend(
         self,
@@ -53,8 +55,9 @@ class Recommender:
         started = monotonic()
         if diagnostics is not None:
             diagnostics.requested_candidate_limit = request.candidate_limit or candidate_limit
+        search_query = query if self._query_preparer is None else self._query_preparer(query)
         result = self._retrieval_pipeline.search(
-            query,
+            search_query,
             filters=request.filters,
             candidate_limit=candidate_limit,
             strategy=strategy,
