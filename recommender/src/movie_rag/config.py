@@ -20,7 +20,9 @@ class SearchSettings(Settings, frozen=True):
     min_candidates: PositiveInt = 30
     max_candidates: PositiveInt = 1000
     generate_explanations: bool = True
-    rrf_k: PositiveInt = 60
+    rrf_k: PositiveInt = Field(default=60, strict=True)
+    rrf_bm25_weight: float = Field(default=1.0, strict=True, gt=0, allow_inf_nan=False)
+    rrf_e5_weight: float = Field(default=1.0, strict=True, gt=0, allow_inf_nan=False)
 
     @model_validator(mode="after")
     def validate_limits(self) -> Self:

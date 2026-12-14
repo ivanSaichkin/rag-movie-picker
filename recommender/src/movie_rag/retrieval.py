@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from movie_rag.adapters.storage import SearchStore
 from movie_rag.encoders.base import DenseVector, SparseVector, TextEncoder
 from movie_rag.models import Candidate, Filters, SearchHit, SearchStrategy, Warning
-from movie_rag.ranking.rrf import collect_candidates, fuse_rrf
+from movie_rag.ranking.rrf import collect_candidates, fuse_rrf, validate_rrf
 
 
 @dataclass
@@ -21,9 +21,12 @@ class RetrievalPipeline:
         store: SearchStore,
         *,
         rrf_k: int = 60,
+        bm25_weight: float = 1.0,
+        e5_weight: float = 1.0,
     ) -> None:
-        if rrf_k < 1:
-            raise ValueError("rrf_k must be positive")
+        validate_rrf(rrf_k, bm25_weight, e5_weight)
+        self._bm25_weight = bm25_weight
+        self._e5_weight = e5_weight
         self._sparse_encoder = sparse_encoder
         self._dense_encoder = dense_encoder
         self._store = store
@@ -67,7 +70,14 @@ class RetrievalPipeline:
             raise RuntimeError("Both retrieval branches failed") from failures["transformer"]
 
         if sparse_hits is not None and dense_hits is not None:
-            candidates = fuse_rrf(sparse_hits, dense_hits, limit=candidate_limit, k=self._rrf_k)
+            candidates = fuse_rrf(
+                sparse_hits,
+                dense_hits,
+                limit=candidate_limit,
+                k=self._rrf_k,
+                bm25_weight=self._bm25_weight,
+                e5_weight=self._e5_weight,
+            )
             return RetrievalResult(candidates, "hybrid")
 
         candidates = collect_candidates(sparse_hits or [], dense_hits or [])

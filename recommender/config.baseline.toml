@@ -12,6 +12,8 @@ candidate_multiplier = 3
 min_candidates = 30
 max_candidates = 1000
 rrf_k = 60
+rrf_bm25_weight = 1.0
+rrf_e5_weight = 1.0
 generate_explanations = false
 
 [bm25]

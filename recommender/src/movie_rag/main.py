@@ -63,7 +63,9 @@ def build_handler(
         max_results=search.max_results,
         max_candidates=search.max_candidates,
     )
-    pipeline = RetrievalPipeline(sparse, dense, store, rrf_k=search.rrf_k)
+    pipeline = RetrievalPipeline(
+        sparse, dense, store, rrf_k=search.rrf_k, bm25_weight=search.rrf_bm25_weight, e5_weight=search.rrf_e5_weight
+    )
     recommender = Recommender(pipeline, search, movie_count=catalog.movie_count, ranker=ranker)
     return RagHandler(recommender, catalog, movie_reader=store, timeout_seconds=settings.server.request_timeout_seconds)
 
