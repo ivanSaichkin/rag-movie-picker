@@ -639,12 +639,12 @@ function movieAction(movie, action, label, iconName, { iconOnly = false } = {}) 
   return control;
 }
 
-function recommendationActions(movie) {
+function recommendationActions(movie, source) {
   const actions = element('div', 'movie-actions recommendation-actions');
   const bookmark = movieAction(movie, 'bookmark', 'Хочу посмотреть', 'bookmark', { iconOnly: true });
   const markWatched = movieAction(movie, 'mark-watched', 'Отметить просмотренным', 'eye', { iconOnly: true });
-  bookmark.addEventListener('click', () => updateMovieFromRecommendation(movie, 'bookmark'));
-  markWatched.addEventListener('click', () => updateMovieFromRecommendation(movie, 'mark-watched'));
+  bookmark.addEventListener('click', () => updateMovieFromRecommendation(movie, 'bookmark', source));
+  markWatched.addEventListener('click', () => updateMovieFromRecommendation(movie, 'mark-watched', source));
   bookmark.append(element('span', 'recommendation-action-label'));
   markWatched.append(element('span', 'recommendation-action-label'));
   actions.append(bookmark, markWatched);
@@ -716,10 +716,10 @@ function renderResponse(response) {
   strip.setAttribute('aria-label', 'Фильмы в подборке');
   const details = element('div', 'recommendation-details');
   const usedScenes = new Set();
+  // A failed history write leaves no snapshot the server can verify.
+  const source = response.history_id === null ? null : response.recommendation_id;
   const frames = items.map((movie, index) => {
     const card = dvdCase(movie, 'filmstrip-frame', usedScenes);
-    // A failed history write leaves no snapshot the server can verify.
-    const source = response.history_id === null ? null : response.recommendation_id;
     bindCaseSelection(card, (scroll) => select(index, { scroll }), source);
     strip.append(card);
     return card;
@@ -736,7 +736,7 @@ function renderResponse(response) {
       }
       previous.setAttribute('aria-disabled', String(index === 0));
       next.setAttribute('aria-disabled', String(index === frames.length - 1));
-      details.replaceChildren(describeMovie(items[index], 3, { explain: true }), recommendationActions(items[index]));
+      details.replaceChildren(describeMovie(items[index], 3, { explain: true }), recommendationActions(items[index], source));
     }
     if (focus) frame.focus({ preventScroll: true });
     if (scroll) revealCase(strip, frame);
@@ -1093,7 +1093,7 @@ function refreshListsAfterUpdate(movieId, previous, updated) {
   if (collectionOpen) renderCollectionTabs();
 }
 
-async function updateMovie(movie, resolve) {
+async function updateMovie(movie, resolve, source = null) {
   const id = movie.movie_id;
   if (!account || authBusy || movieUpdates.has(id)) return;
   const { signal } = session;
@@ -1105,8 +1105,8 @@ async function updateMovie(movie, resolve) {
     const { previous, change } = await resolve(signal);
     if (signal.aborted || !change || previous?.status === change.status && previous.liked === change.liked) return;
     const updated = change.status
-      ? await client.saveMovie(id, change.status, change.liked, { signal })
-      : await client.removeMovie(id, { signal }).catch((error) => {
+      ? await client.saveMovie(id, change.status, change.liked, { signal, source })
+      : await client.removeMovie(id, { signal, source }).catch((error) => {
         if (error.status !== 404) throw error;
         return null;
       });
@@ -1140,7 +1140,7 @@ function updateCollectionMovie(movie, change) {
   updateMovie(movie, () => ({ previous: movieStates.get(movie.movie_id) || movie, change }));
 }
 
-function updateMovieFromRecommendation(movie, action) {
+function updateMovieFromRecommendation(movie, action, source) {
   if (!account) {
     openAuth({ message: 'Войдите, чтобы сохранить фильм в личном списке.' });
     return;
@@ -1152,7 +1152,7 @@ function updateMovieFromRecommendation(movie, action) {
     if (removeBookmark && previous?.status !== wanted) return { previous, change: null };
     const status = action === 'mark-watched' ? watched : removeBookmark ? null : wanted;
     return { previous, change: { status, liked: null } };
-  });
+  }, source);
 }
 
 function applyTheme(theme) {

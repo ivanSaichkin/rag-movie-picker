@@ -42,6 +42,13 @@ func TestMovieEventsBrowser(t *testing.T) {
 		if err != nil || total != 5 || owned != 5 || first != 2 || second != 1 || unknown != 2 {
 			t.Fatalf("events total=%d owned=%d first=%d second=%d unknown=%d: %v", total, owned, first, second, unknown, err)
 		}
+		var actions string
+		var sourced int
+		err = conn.QueryRow(ctx, `SELECT string_agg(action,',' ORDER BY occurred_at,action_index),count(recommendation_id)
+ FROM movie_activity WHERE action <> 'card_open'`).Scan(&actions, &sourced)
+		if err != nil || actions != "add,remove,add,watched,like,change_rating,clear_rating,dislike,remove" || sourced != 4 {
+			t.Fatalf("actions=%s sourced=%d: %v", actions, sourced, err)
+		}
 	}
 	check()
 	if err := postgres.Down(dsn, 1); err != nil {
@@ -52,6 +59,19 @@ func TestMovieEventsBrowser(t *testing.T) {
 		t.Fatal(err)
 	}
 	check()
+	if path := os.Getenv("SYNTHETIC_ACTIVITY_CSV"); path != "" {
+		file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tag, err := conn.PgConn().CopyTo(ctx, file, "COPY (SELECT * FROM movie_activity) TO STDOUT WITH CSV HEADER")
+		if closeErr := file.Close(); closeErr != nil {
+			t.Fatal(closeErr)
+		}
+		if err != nil || tag.RowsAffected() != 14 {
+			t.Fatalf("copy activity: %v %v", tag, err)
+		}
+	}
 }
 
 func testPreviousAPI(t *testing.T, dsn string) {
@@ -59,7 +79,7 @@ func testPreviousAPI(t *testing.T, dsn string) {
 	addr := freeAddress(t)
 	binary := os.Getenv("PREVIOUS_API")
 	if binary == "" {
-		t.Fatal("set PREVIOUS_API to the schema-v2 API binary")
+		t.Fatal("set PREVIOUS_API to the schema-v3 API binary")
 	}
 	cmd := exec.CommandContext(t.Context(), binary)
 	cmd.Env = append(os.Environ(), "HTTP_ADDR="+addr, "ALLOWED_ORIGIN="+e2eOrigin, "DATABASE_URL="+dsn, "JWT_SECRET="+e2eSecret, "REDIS_ADDR=", "METRICS_ADDR=", "RAG_GRPC_ADDR="+startFakeRAG(t))

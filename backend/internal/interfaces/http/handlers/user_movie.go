@@ -1,10 +1,12 @@
 package handlers
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/models"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/ports"
@@ -79,7 +81,11 @@ func (h *UserMovieHandler) Set(c *gin.Context) {
 		return
 	}
 
-	movie, err := h.service.Set(c.Request.Context(), userID, movieID, models.UserMovieUpdate{
+	ctx, ok := listContext(c)
+	if !ok {
+		return
+	}
+	movie, err := h.service.Set(ctx, userID, movieID, models.UserMovieUpdate{
 		Status: models.UserMovieStatus(request.Status),
 		Liked:  request.Liked,
 	})
@@ -104,12 +110,37 @@ func (h *UserMovieHandler) Delete(c *gin.Context) {
 		return
 	}
 
-	if err := h.service.Delete(c.Request.Context(), userID, movieID); err != nil {
+	ctx, ok := listContext(c)
+	if !ok {
+		return
+	}
+	if err := h.service.Delete(ctx, userID, movieID); err != nil {
 		respondServiceError(c, err, "user movie delete", "Запись не найдена.")
 		return
 	}
 
 	c.Status(http.StatusNoContent)
+}
+
+func listContext(c *gin.Context) (context.Context, bool) {
+	var request models.ListRequest
+	for _, name := range []string{"Idempotency-Key", "X-Recommendation-ID"} {
+		raw := c.GetHeader(name)
+		if raw == "" {
+			continue
+		}
+		id, err := uuid.Parse(raw)
+		if err != nil || id == uuid.Nil {
+			dto.Abort(c, dto.CodeValidationError, "Некорректный UUID в "+name)
+			return nil, false
+		}
+		if name == "Idempotency-Key" {
+			request.ID = id
+		} else {
+			request.RecommendationID = &id
+		}
+	}
+	return models.WithListRequest(c.Request.Context(), request), true
 }
 
 func movieIDParam(c *gin.Context) (int64, bool) {

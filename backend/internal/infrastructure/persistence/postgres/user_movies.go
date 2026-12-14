@@ -2,14 +2,17 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/models"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/ports"
+	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/rules"
 )
 
 // UserMovies stores the personal lists in PostgreSQL.
@@ -26,49 +29,42 @@ func NewUserMovieRepository(pool *pgxpool.Pool) *UserMovies {
 // existing record is preserved: the card is taken from RAG only on the first
 // write.
 func (r *UserMovies) Save(ctx context.Context, movie models.UserMovie) (models.UserMovie, error) {
-	snapshot, err := encodeMovieSnapshot(movie.Movie)
-	if err != nil {
-		return models.UserMovie{}, err
-	}
-
-	const query = `
-		INSERT INTO user_movies (user_id, movie_id, status, liked, movie_snapshot, updated_at)
-		VALUES ($1, $2, $3, $4, $5, now())
-		ON CONFLICT (user_id, movie_id) DO UPDATE
-		SET status = EXCLUDED.status,
-		    liked = EXCLUDED.liked,
-		    updated_at = now()
-		RETURNING status, liked, movie_snapshot, updated_at`
-
-	var (
-		status      string
-		liked       *bool
-		rawSnapshot []byte
-		updatedAt   time.Time
-	)
-	err = r.pool.QueryRow(ctx, query, movie.UserID, movie.MovieID, string(movie.Status), movie.Liked, snapshot).
-		Scan(&status, &liked, &rawSnapshot, &updatedAt)
-	if err != nil {
-		return models.UserMovie{}, fmt.Errorf("save user movie: %w", err)
-	}
-
-	card, err := decodeMovieSnapshot(rawSnapshot)
-	if err != nil {
-		return models.UserMovie{}, err
-	}
-
-	return models.UserMovie{
-		UserID:    movie.UserID,
-		MovieID:   movie.MovieID,
-		Status:    models.UserMovieStatus(status),
-		Liked:     liked,
-		Movie:     card,
-		UpdatedAt: updatedAt,
-	}, nil
+	var result models.UserMovie
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		replay, err := recordChange(ctx, tx, movie.UserID, movie.MovieID, models.UserMovieUpdate{Status: movie.Status, Liked: movie.Liked})
+		if err != nil {
+			return err
+		}
+		if !replay {
+			snapshot, err := encodeMovieSnapshot(movie.Movie)
+			if err != nil {
+				return err
+			}
+			const query = `
+				INSERT INTO user_movies (user_id, movie_id, status, liked, movie_snapshot, updated_at)
+				VALUES ($1, $2, $3, $4, $5, clock_timestamp())
+				ON CONFLICT (user_id, movie_id) DO UPDATE
+				SET status = EXCLUDED.status, liked = EXCLUDED.liked, updated_at = clock_timestamp()`
+			if _, err := tx.Exec(ctx, query, movie.UserID, movie.MovieID, string(movie.Status), movie.Liked, snapshot); err != nil {
+				return fmt.Errorf("save user movie: %w", err)
+			}
+		}
+		result, err = findMovie(ctx, tx, movie.UserID, movie.MovieID)
+		return err
+	})
+	return result, err
 }
 
 // Find returns one movie of the user's list.
 func (r *UserMovies) Find(ctx context.Context, userID uuid.UUID, movieID int64) (models.UserMovie, error) {
+	return findMovie(ctx, r.pool, userID, movieID)
+}
+
+type movieReader interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+func findMovie(ctx context.Context, db movieReader, userID uuid.UUID, movieID int64) (models.UserMovie, error) {
 	const query = `
 		SELECT status, liked, movie_snapshot, updated_at
 		FROM user_movies
@@ -80,7 +76,7 @@ func (r *UserMovies) Find(ctx context.Context, userID uuid.UUID, movieID int64) 
 		rawSnapshot []byte
 		updatedAt   time.Time
 	)
-	err := r.pool.QueryRow(ctx, query, userID, movieID).Scan(&status, &liked, &rawSnapshot, &updatedAt)
+	err := db.QueryRow(ctx, query, userID, movieID).Scan(&status, &liked, &rawSnapshot, &updatedAt)
 	if err != nil {
 		return models.UserMovie{}, wrapQueryError("find user movie", err)
 	}
@@ -102,13 +98,27 @@ func (r *UserMovies) Find(ctx context.Context, userID uuid.UUID, movieID int64) 
 
 // Delete removes the movie from the list and reports whether it existed.
 func (r *UserMovies) Delete(ctx context.Context, userID uuid.UUID, movieID int64) (bool, error) {
-	const query = `DELETE FROM user_movies WHERE user_id = $1 AND movie_id = $2`
-
-	tag, err := r.pool.Exec(ctx, query, userID, movieID)
-	if err != nil {
-		return false, fmt.Errorf("delete user movie: %w", err)
-	}
-	return tag.RowsAffected() > 0, nil
+	var deleted bool
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		replay, err := recordChange(ctx, tx, userID, movieID, models.UserMovieUpdate{})
+		if errors.Is(err, rules.ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if replay {
+			deleted = true
+			return nil
+		}
+		tag, err := tx.Exec(ctx, "DELETE FROM user_movies WHERE user_id=$1 AND movie_id=$2", userID, movieID)
+		if err != nil {
+			return fmt.Errorf("delete user movie: %w", err)
+		}
+		deleted = tag.RowsAffected() > 0
+		return nil
+	})
+	return deleted, err
 }
 
 // List returns one page of the user's list for the status and the total count.

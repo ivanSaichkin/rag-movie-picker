@@ -5,8 +5,8 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, { method = 'GET', body, signal, token } = {}) {
-  const headers = { Accept: 'application/json' };
+async function request(path, { method = 'GET', body, signal, token, mutation } = {}) {
+  const headers = { Accept: 'application/json', ...mutation };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = 'Bearer ' + token;
   const response = await fetch('/api/v1' + path, {
@@ -32,6 +32,14 @@ async function request(path, { method = 'GET', body, signal, token } = {}) {
 function withRefreshLock(action) {
   const locks = globalThis.navigator?.locks;
   return locks ? locks.request('movie-picker-auth', action) : action();
+}
+
+// Build once so token refresh replays the same operation.
+function mutationHeaders(source) {
+  const headers = {};
+  if (crypto.randomUUID) headers['Idempotency-Key'] = crypto.randomUUID();
+  if (source) headers['X-Recommendation-ID'] = source;
+  return headers;
 }
 
 export class MoviePickerApi {
@@ -106,12 +114,12 @@ export class MoviePickerApi {
     return this.#authorized('/my/movies?' + query, { signal });
   }
 
-  saveMovie(id, status, liked, { signal } = {}) {
-    return this.#authorized('/my/movies/' + id, { method: 'PUT', body: { status, liked }, signal });
+  saveMovie(id, status, liked, { signal, source } = {}) {
+    return this.#authorized('/my/movies/' + id, { method: 'PUT', body: { status, liked }, mutation: mutationHeaders(source), signal });
   }
 
-  removeMovie(id, { signal } = {}) {
-    return this.#authorized('/my/movies/' + id, { method: 'DELETE', signal });
+  removeMovie(id, { signal, source } = {}) {
+    return this.#authorized('/my/movies/' + id, { method: 'DELETE', mutation: mutationHeaders(source), signal });
   }
 
   #refresh() {

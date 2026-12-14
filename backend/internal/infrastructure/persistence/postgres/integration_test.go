@@ -114,7 +114,7 @@ func TestReadinessRequiresCurrentSchema(t *testing.T) {
 	if err == nil {
 		t.Fatal("readiness must fail when migrations are absent")
 	}
-	if !strings.Contains(err.Error(), "schema version 2") {
+	if !strings.Contains(err.Error(), "schema version 3") {
 		t.Fatalf("error %q must report the applied version", err)
 	}
 }

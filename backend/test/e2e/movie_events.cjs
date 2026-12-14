@@ -66,6 +66,34 @@ async function run(browser) {
   await post(owner, { ...events[0], recommendation_id: first }, 404);
   await post(owner, { ...events[0], action: 'visible' }, 422);
   await post(other, { ...events[0], user_id: randomUUID() }, 422);
+  const moviePath = '/api/v1/my/movies/603';
+  async function change(selector, method = 'PUT') {
+    const response = page.waitForResponse(r => r.url() === baseURL + moviePath && r.request().method() === method);
+    await page.locator(selector).first().click();
+    const result = await response;
+    assert.equal(result.status(), method === 'PUT' ? 200 : 204);
+    assert.ok(result.request().headers()['idempotency-key']);
+    return result.request().headers();
+  }
+  const bookmark = '[data-action="bookmark"]';
+  const original = await change(bookmark);
+  assert.equal(original['x-recommendation-id'], first);
+  const removed = await change(bookmark, 'DELETE');
+  await change(bookmark);
+  const replay = await page.request.delete(moviePath, { headers: {
+    Authorization: 'Bearer ' + owner, 'Idempotency-Key': removed['idempotency-key'], 'X-Recommendation-ID': first,
+  } });
+  assert.equal(replay.status(), 204);
+  await change('.recommendation-actions [data-action="mark-watched"]');
+  const headers = { Authorization: 'Bearer ' + owner, 'Idempotency-Key': original['idempotency-key'], 'X-Recommendation-ID': first };
+  const data = { status: 'want_to_watch' };
+  const retried = await page.request.put(moviePath, { headers, data });
+  assert.equal(retried.status(), 200);
+  assert.equal((await retried.json()).status, 'watched');
+  assert.equal((await page.request.put(moviePath, { headers: { ...headers, Authorization: 'Bearer ' + other }, data })).status(), 404);
+  assert.equal((await page.request.put(moviePath, { headers: { ...headers, 'Idempotency-Key': 'bad' }, data })).status(), 422);
+  assert.equal((await page.request.delete(moviePath, { headers })).status(), 404);
+  assert.equal((await page.request.put(moviePath, { headers: { ...headers, 'Idempotency-Key': randomUUID(), 'X-Recommendation-ID': randomUUID() }, data })).status(), 404);
   // Simulate a pre-ID chat response without changing the two stored snapshots.
   await page.route('**/api/v1/chats/*', async route => {
     const response = await route.fetch();
@@ -76,12 +104,9 @@ async function run(browser) {
   await page.reload();
   await open(0, null);
 
-  const saved = await page.request.put('/api/v1/my/movies/603', {
-    headers: { Authorization: 'Bearer ' + owner }, data: { status: 'want_to_watch' },
-  });
-  assert.ok(saved.ok());
   await page.reload();
   await page.click('#my-movies');
+  await page.click('#tab-watched');
   const row = page.locator('.collection-row').first();
   await row.hover();
   await page.waitForSelector('.collection-row[aria-pressed="true"]');
@@ -89,6 +114,15 @@ async function run(browser) {
   await row.click();
   assert.equal((await sent).status(), 204);
   assert.equal(events.at(-1).recommendation_id, null);
+  await page.keyboard.press('Escape');
+  await change('[data-action="like"]');
+  await change('[data-action="dislike"]');
+  await page.click('summary[aria-label="Другие действия"]');
+  await change('[data-action="clear-rating"]');
+  await change('[data-action="dislike"]');
+  await page.click('summary[aria-label="Другие действия"]');
+  await page.click('[data-action="remove"]');
+  await change('#remove-confirm', 'DELETE');
 }
 
 (async () => {
