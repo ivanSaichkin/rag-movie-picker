@@ -22,7 +22,7 @@ embeddings = ["sentence-transformers>=5.7,<6"]
 dev = ["pytest>=9,<10", "ruff>=0.15,<1", "grpcio-tools>=1.84,<1.85"]
 
 [project.scripts]
-movie-rag = "movie_rag.cli:main"
+movie-rag = "movie_rag.main:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -34,7 +34,7 @@ packages = ["src/movie_rag", "src/rag"]
 [tool.ruff]
 line-length = 130
 target-version = "py312"
-extend-exclude = ["src/rag"]
+extend-exclude = ["src/rag", "src/movie_rag(legasy)"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

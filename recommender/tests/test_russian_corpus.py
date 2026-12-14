@@ -7,7 +7,7 @@ from qdrant_client import QdrantClient
 from test_import import row, write_csv
 
 from movie_rag.config import AppConfig
-from movie_rag.embeddings import BM25Encoder
+from movie_rag.encoders import BM25Encoder
 from movie_rag.indexing import import_index, load_manifest
 from movie_rag.models import Budget, Filters, ServiceError
 from movie_rag.storage import QdrantStore
@@ -45,7 +45,7 @@ def test_russian_index_roundtrip_and_title_checksum(tmp_path):
         manifest = import_index(settings, store)
         restored = load_manifest(settings.index.state_dir / "manifest.json", settings)
         encoder = BM25Encoder(state=restored.bm25)
-        hits = store.search_sparse(encoder.encode_query("космонавт").sparse, Filters(), 10, Budget.seconds(10))
+        hits = store.search_sparse(encoder.encode_query("космонавт"), Filters(), 10, Budget.seconds(10))
         assert [hit.movie.movie_id for hit in hits] == [1]
         assert CatalogTitleLookup.from_csv(path, manifest.csv_sha256).find("КОСМОС", Filters())[0].movie_id == 1
         path.write_text("changed", encoding="utf-8")

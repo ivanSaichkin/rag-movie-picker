@@ -7,8 +7,8 @@ from typing import Literal
 import snowballstemmer
 from pydantic import Field, model_validator
 
-from movie_rag.models import Model, PreparedQuery, ServiceError, SparseVector, VectorRepresentation
-from movie_rag.ports import EmbeddingModel
+from movie_rag(legasy).models import Model, PreparedQuery, ServiceError, SparseVector, VectorRepresentation
+from movie_rag(legasy).ports import EmbeddingModel
 
 
 class BM25State(Model):

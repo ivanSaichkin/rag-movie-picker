@@ -1,6 +1,6 @@
 [index]
 enabled_vectors = ["bm25", "transformer"]
-state_dir = ".state-ru"
+state_dir = "data/index_bm25"
 dataset_path = "../../data/raw/TMDB 5000 Movie Dataset/tmdb_5000_movies_ru.csv"
 batch_size = 16
 
@@ -21,8 +21,6 @@ tokenizer = "snowball-ru-en-v1"
 query_preparation = "none" # Russian corpus: preserve the original query
 
 [transformer]
-model = "intfloat/multilingual-e5-small"
-revision = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
 device = "cpu"
 batch_size = 16
 local_only = false

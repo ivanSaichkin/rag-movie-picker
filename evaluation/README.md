@@ -14,6 +14,15 @@
 
 ## Запуск
 
+Для экспериментов с RRF есть [20 реальных русскоязычных запросов](goldenset/real_requests_ru/queries.jsonl) с Reddit и Пикабу и [полная слепая разметка](goldenset/real_requests_ru/labels.csv). Для каждой из 292 пар сохранены оценка ИИ от 0 до 3, обоснование, подтверждающий факт и ссылка, если использовался внешний источник. В пул вошли фильмы из поисковой выдачи и из комментариев, сопоставленные с каталогом. Два общих запроса (`reddit_1hyulod` и `reddit_1hrq43i`) получили одинаковые оценки для всех кандидатов. Этот набор уже использовался при сравнении весов RRF.
+
+Из папки `evaluation`:
+
+```powershell
+uv run benchmark.py --mode validate --goldenset goldenset/real_requests_ru/queries.jsonl
+uv run benchmark.py --mode quality --k 5 --disable-llm --goldenset goldenset/real_requests_ru/queries.jsonl
+```
+
 Сначала запустите Qdrant и рекомендатель с русским `config.toml`. Далее из `evaluation`:
 
 ```powershell

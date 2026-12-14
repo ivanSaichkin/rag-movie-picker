@@ -3,7 +3,7 @@ import math
 from qdrant_client import QdrantClient
 from qdrant_client import models as qm
 
-from movie_rag.models import Budget, Filters, IndexSchema, Movie, SearchHit, ServiceError, SparseVector, VectorRepresentation
+from movie_rag(legasy).models import Budget, Filters, IndexSchema, Movie, SearchHit, ServiceError, SparseVector, VectorRepresentation
 
 
 class QdrantStore:

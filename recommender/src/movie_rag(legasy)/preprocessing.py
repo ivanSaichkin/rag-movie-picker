@@ -6,7 +6,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from movie_rag.models import Genre, Movie
+from movie_rag(legasy).models import Genre, Movie
 
 
 class MovieFormatter:

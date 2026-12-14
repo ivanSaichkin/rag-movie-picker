@@ -7,7 +7,7 @@ from test_import import row, write_csv
 
 from movie_rag.cli import create_transformer, run
 from movie_rag.config import AppConfig
-from movie_rag.embeddings import BM25Encoder
+from movie_rag.encoders import BM25Encoder
 from movie_rag.indexing import IndexReadiness, import_index, load_manifest
 from movie_rag.models import Budget, Filters, RecommendRequest, ServiceError, VectorRepresentation
 from movie_rag.retrieval import RetrievalPipeline

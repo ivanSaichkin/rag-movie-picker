@@ -3,8 +3,8 @@ import re
 import unicodedata
 from pathlib import Path
 
-from movie_rag.models import Filters, Movie, ServiceError
-from movie_rag.preprocessing import load_movies
+from movie_rag(legasy).models import Filters, Movie, ServiceError
+from movie_rag(legasy).preprocessing import load_movies
 
 
 def normalize_title(title: str) -> str:

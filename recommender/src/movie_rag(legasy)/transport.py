@@ -9,7 +9,7 @@ import grpc
 from grpc_health.v1 import health_pb2, health_pb2_grpc
 from pydantic import ValidationError
 
-from movie_rag.models import (
+from movie_rag(legasy).models import (
     Budget,
     Catalog,
     Filters,
@@ -19,7 +19,7 @@ from movie_rag.models import (
     RequestDiagnostics,
     ServiceError,
 )
-from movie_rag.ports import Readiness, Recommender, VectorStore
+from movie_rag(legasy).ports import Readiness, Recommender, VectorStore
 from rag.v1 import rag_pb2 as pb
 from rag.v1 import rag_pb2_grpc as rpc
 

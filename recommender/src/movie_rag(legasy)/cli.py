@@ -7,18 +7,18 @@ import httpx
 from filelock import FileLock
 from qdrant_client import QdrantClient
 
-from movie_rag.config import AppConfig, load_config
-from movie_rag.credentials import read_api_key
-from movie_rag.embeddings import BM25Encoder, TransformerEmbedder
-from movie_rag.indexing import IndexReadiness, Manifest, import_index, load_manifest
-from movie_rag.llm import OpenRouterClient
-from movie_rag.models import ServiceError
-from movie_rag.ports import DenseEmbeddingModel, IndexStore
-from movie_rag.retrieval import RetrievalPipeline
-from movie_rag.service import RagService
-from movie_rag.storage import QdrantStore
-from movie_rag.title_lookup import CatalogTitleLookup
-from movie_rag.transport import RagHandler, create_server
+from movie_rag(legasy).config import AppConfig, load_config
+from movie_rag(legasy).credentials import read_api_key
+from movie_rag(legasy).embeddings import BM25Encoder, TransformerEmbedder
+from movie_rag(legasy).indexing import IndexReadiness, Manifest, import_index, load_manifest
+from movie_rag(legasy).llm import OpenRouterClient
+from movie_rag(legasy).models import ServiceError
+from movie_rag(legasy).ports import DenseEmbeddingModel, IndexStore
+from movie_rag(legasy).retrieval import RetrievalPipeline
+from movie_rag(legasy).service import RagService
+from movie_rag(legasy).storage import QdrantStore
+from movie_rag(legasy).title_lookup import CatalogTitleLookup
+from movie_rag(legasy).transport import RagHandler, create_server
 
 
 def run(settings: AppConfig, command: str, env_file: Path | None = None) -> None:

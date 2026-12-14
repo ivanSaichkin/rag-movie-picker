@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from movie_rag.embeddings import TransformerEmbedder
+from movie_rag.encoders import TransformerEmbedder
 from movie_rag.models import ServiceError
 
 
@@ -56,17 +56,18 @@ def test_real_cached_transformer():
             "A family runs a restaurant and cooks traditional food.",
         ]
     )
-    query = encoder.encode_query("Космическое путешествие к другим планетам").dense
+    query = encoder.encode_query("Космическое путешествие к другим планетам")
     assert len(query) == encoder.dimension
     assert np.linalg.norm(query) == pytest.approx(1, abs=1e-5)
-    assert np.dot(query, documents[0].dense) > np.dot(query, documents[1].dense)
+    assert np.dot(query, documents[0]) > np.dot(query, documents[1])
 
     # Exercise the same real model through Qdrant, RRF and the public gRPC API.
     import grpc
     from conftest import Ready, ScriptedLLM
     from qdrant_client import QdrantClient
 
-    from movie_rag.embeddings import BM25Encoder, HybridEmbedder
+    from movie_rag.encoders import BM25Encoder
+    from movie_rag.indexing import encode_movie_vectors
     from movie_rag.models import Catalog, IndexSchema, Movie
     from movie_rag.preprocessing import MovieFormatter
     from movie_rag.retrieval import RetrievalPipeline
@@ -88,7 +89,7 @@ def test_real_cached_transformer():
     try:
         store = QdrantStore(client, "model_smoke")
         store.create(IndexSchema(enabled_vectors=["bm25", "transformer"], dimension=encoder.dimension))
-        store.upsert(movies, HybridEmbedder(sparse, encoder).encode_documents(texts), "smoke")
+        store.upsert(movies, encode_movie_vectors(texts, sparse, encoder), "smoke")
         catalog = Catalog(genres=[], movie_count=2)
         llm = ScriptedLLM([{"search_query_en": "space planets spaceship"}, ServiceError("UNAVAILABLE", "offline")])
         service = RagService(RetrievalPipeline(sparse, encoder, store), llm, Ready(), catalog)

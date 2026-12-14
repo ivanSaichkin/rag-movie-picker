@@ -4,22 +4,23 @@ import pytest
 from conftest import FakeDense
 from pydantic import ValidationError
 
-from movie_rag.embeddings import BM25Encoder, BM25State, HybridEmbedder
+from movie_rag.encoders import BM25Encoder, BM25State
+from movie_rag.indexing import encode_movie_vectors
 from movie_rag.models import SparseVector
 
 
 def test_bm25_manual_calculation():
     encoder = BM25Encoder()
     encoder.fit(["cat cat dog", "dog bird"])
-    query = encoder.encode_query("CAT cat unknown").sparse
-    document = encoder.encode_documents(["cat cat dog"])[0].sparse
+    query = encoder.encode_query("CAT cat unknown")
+    document = encoder.encode_documents(["cat cat dog"])[0]
     expected_idf = math.log(1 + (2 - 1 + 0.5) / (1 + 0.5))
     expected_tf = 2 * 2.5 / (2 + 1.5 * (1 - 0.75 + 0.75 * 3 / 2.5))
     doc = dict(zip(document.indices, document.values, strict=True))
     score = sum(doc[i] * v for i, v in zip(query.indices, query.values, strict=True))
     assert score == pytest.approx(expected_idf * expected_tf)
-    assert query == encoder.encode_query("cat").sparse
-    assert encoder.encode_query("none").sparse.indices == []
+    assert query == encoder.encode_query("cat")
+    assert encoder.encode_query("none").indices == []
 
 
 def test_state_roundtrip_and_deterministic_vocabulary():
@@ -40,7 +41,7 @@ def test_empty_corpus(texts):
 def test_hybrid_batch():
     sparse = BM25Encoder()
     sparse.fit(["space", "garden"])
-    output = HybridEmbedder(sparse, FakeDense()).encode_documents(["space", "garden"])
+    output = encode_movie_vectors(["space", "garden"], sparse, FakeDense())
     assert len(output) == 2
     assert all(item.sparse is not None and item.dense is not None for item in output)
 
@@ -57,7 +58,7 @@ def test_bilingual_stemming_roundtrip_and_document_frequency():
     assert encoder.state.df[encoder.state.vocabulary.index(encoder.tokenize("космонавт")[0])] == 2
     restored = BM25Encoder(state=BM25State.model_validate_json(encoder.state.model_dump_json()))
     assert restored.encode_query("космонавтом movies") == encoder.encode_query("космонавты movie")
-    assert restored.encode_query("космонавт").sparse.indices
+    assert restored.encode_query("космонавт").indices
 
 
 def test_legacy_tokenization_unchanged():

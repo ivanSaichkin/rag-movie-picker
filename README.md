@@ -298,7 +298,7 @@ PostgreSQL использует миграции; данные обеих БД �
 | Go | `HTTP_ADDR, DATABASE_URL, PG_MAX_CONNS, JWT_SECRET, ACCESS_TOKEN_TTL, REFRESH_TOKEN_TTL, COOKIE_SECURE, ALLOWED_ORIGIN, ARGON2_*, RATE_LIMIT_*, REDIS_ADDR, REDIS_PASSWORD, REDIS_DB, REDIS_TIMEOUT_SECONDS, RAG_GRPC_ADDR, RAG_TIMEOUT_SECONDS` |
 | Python TOML | Секции `server`, `qdrant`, `index`; путь выбирается через `--config` |
 | Поиск TOML | `bm25.k1=1.5`, `bm25.b=0.75`, `search.default_strategy="hybrid"`, лимиты и параметры RRF |
-| Эмбеддер TOML | `index.enabled_vectors`, секция `transformer` с моделью и revision |
+| Эмбеддер TOML | `index.enabled_vectors` и параметры `transformer.device`, `batch_size`, `local_only`. Модель и ревизия закреплены в `E5Encoder`. |
 | LLM TOML | Секция `llm`; ключ из окружения по имени `llm.api_key_env`, по умолчанию `LLM_API_KEY` |
 
 Источник лимитов поиска — RAG: Go получает их через `GetCatalog` и передаёт сайту. Python повторно проверяет ограничения при каждом запросе.

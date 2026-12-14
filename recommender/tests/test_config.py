@@ -15,7 +15,7 @@ def test_toml_paths_are_relative_to_config(tmp_path, monkeypatch):
     monkeypatch.setenv("MAX_RESULTS", "999")
     config = load_config(path)
     assert config.index.dataset_path == tmp_path / "movies.csv"
-    assert config.index.state_dir == tmp_path / ".state"
+    assert config.index.state_dir == tmp_path / "data/index_bm25"
     assert config.available_strategies == ["bm25"]
     assert config.search.max_results == 50
 

@@ -4,8 +4,8 @@ import time
 
 from pydantic import Field, StrictInt, ValidationError, model_validator
 
-from movie_rag.config import BM25Config, LLMConfig, SearchConfig
-from movie_rag.models import (
+from movie_rag(legasy).config import BM25Config, LLMConfig, SearchConfig
+from movie_rag(legasy).models import (
     Budget,
     Catalog,
     DiagnosticCandidate,
@@ -21,7 +21,7 @@ from movie_rag.models import (
     Strategy,
     Warning,
 )
-from movie_rag.ports import LLMClient, Readiness, Retriever, TitleLookup
+from movie_rag(legasy).ports import LLMClient, Readiness, Retriever, TitleLookup
 
 
 class Translation(Model):

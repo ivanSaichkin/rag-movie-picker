@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from movie_rag.models import (
+from movie_rag(legasy).models import (
     Budget,
     Filters,
     IndexSchema,

@@ -1,6 +1,6 @@
 import pytest
 
-from movie_rag.models import Catalog, Genre, Movie, ServiceError, VectorRepresentation
+from movie_rag.models import Catalog, Genre, Movie, ServiceError
 
 
 @pytest.fixture
@@ -47,7 +47,7 @@ class FakeDense:
         return [self.encode_query(text) for text in texts]
 
     def encode_query(self, text):
-        return VectorRepresentation(dense=[1.0, 0.0, 0.0] if "space" in text else [0.0, 1.0, 0.0])
+        return [1.0, 0.0, 0.0] if "space" in text else [0.0, 1.0, 0.0]
 
 
 class BrokenEncoder:

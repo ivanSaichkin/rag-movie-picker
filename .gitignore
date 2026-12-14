@@ -8,6 +8,7 @@ pytest-cache-files-*/
 .env
 .env.*
 !.env.example
+recommender/data/index_bm25/
 recommender/.state/
 recommender/.qdrant/
 recommender/.state-*/

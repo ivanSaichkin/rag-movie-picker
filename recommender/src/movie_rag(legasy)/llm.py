@@ -3,7 +3,7 @@ import time
 
 import httpx
 
-from movie_rag.models import Budget, LLMAttempt, LLMCallTrace, ServiceError
+from movie_rag(legasy).models import Budget, LLMAttempt, LLMCallTrace, ServiceError
 
 
 class OpenRouterClient:

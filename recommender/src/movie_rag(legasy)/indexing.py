@@ -5,11 +5,11 @@ from typing import Literal
 
 from pydantic import ValidationError, model_validator
 
-from movie_rag.config import AppConfig
-from movie_rag.embeddings import BM25Encoder, BM25State, HybridEmbedder
-from movie_rag.models import Catalog, IndexSchema, Model, ServiceError
-from movie_rag.ports import DenseEmbeddingModel, IndexStore
-from movie_rag.preprocessing import MovieFormatter, load_movies
+from movie_rag(legasy).config import AppConfig
+from movie_rag(legasy).embeddings import BM25Encoder, BM25State, HybridEmbedder
+from movie_rag(legasy).models import Catalog, IndexSchema, Model, ServiceError
+from movie_rag(legasy).ports import DenseEmbeddingModel, IndexStore
+from movie_rag(legasy).preprocessing import MovieFormatter, load_movies
 
 
 class Manifest(Model):

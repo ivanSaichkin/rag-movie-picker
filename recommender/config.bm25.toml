@@ -1,7 +1,7 @@
 # Standalone BM25: no transformer, no LLM, Russian and English stemming.
 [index]
 enabled_vectors = ["bm25"]
-state_dir = ".state-bm25-ru"
+state_dir = "data/index_bm25/standalone"
 dataset_path = "../../data/raw/TMDB 5000 Movie Dataset/tmdb_5000_movies_ru.csv"
 
 [search]

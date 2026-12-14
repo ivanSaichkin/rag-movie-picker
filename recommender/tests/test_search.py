@@ -2,7 +2,8 @@ import pytest
 from conftest import BrokenEncoder, FakeDense
 from qdrant_client import QdrantClient
 
-from movie_rag.embeddings import BM25Encoder, HybridEmbedder
+from movie_rag.encoders import BM25Encoder
+from movie_rag.indexing import encode_movie_vectors
 from movie_rag.models import Budget, Filters, IndexSchema, PreparedQuery, SearchHit, ServiceError
 from movie_rag.preprocessing import MovieFormatter
 from movie_rag.retrieval import RetrievalPipeline, reciprocal_rank_fusion
@@ -17,7 +18,7 @@ def search(movies):
     texts = [MovieFormatter().format(movie) for movie in movies]
     sparse = BM25Encoder()
     sparse.fit(texts)
-    store.upsert(movies, HybridEmbedder(sparse, FakeDense()).encode_documents(texts), "test-index")
+    store.upsert(movies, encode_movie_vectors(texts, sparse, FakeDense()), "test-index")
     yield store, sparse
     client.close()
 
@@ -25,10 +26,10 @@ def search(movies):
 @pytest.mark.integration
 def test_qdrant_sparse_equals_manual(search, movies):
     store, sparse = search
-    query = sparse.encode_query("space").sparse
+    query = sparse.encode_query("space")
     result = store.search_sparse(query, Filters(), 10, Budget.seconds(10))
     for hit in result:
-        vector = sparse.encode_documents([MovieFormatter().format(hit.movie)])[0].sparse
+        vector = sparse.encode_documents([MovieFormatter().format(hit.movie)])[0]
         coordinates = dict(zip(vector.indices, vector.values, strict=True))
         expected = sum(coordinates.get(i, 0) * v for i, v in zip(query.indices, query.values, strict=True))
         assert hit.score == pytest.approx(expected, rel=1e-5)
