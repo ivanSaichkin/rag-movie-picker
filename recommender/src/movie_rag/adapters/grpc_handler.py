@@ -5,6 +5,7 @@ from time import monotonic
 import grpc
 
 from movie_rag.adapters.storage import MovieReader
+from movie_rag.diagnostics import Diagnostics
 from movie_rag.models import Filters, RecommendRequest, RecommendResponse
 from movie_rag.recommender import InvalidRecommendationRequest, Recommender
 from rag.v1 import rag_pb2 as pb
@@ -72,17 +73,7 @@ class RagHandler(rpc.RagServiceServicer):
         request_id = dict(context.invocation_metadata()).get("x-request-id", "")
         self._check_context(context, started)
         try:
-            domain_request = request_from_proto(request)
-            self._validate_filters_and_strategy(domain_request)
-
-            def time_remaining() -> float:
-                if not context.is_active():
-                    return 0
-                remaining = self._timeout_seconds - (monotonic() - started)
-                grpc_remaining = context.time_remaining()
-                return min(remaining, grpc_remaining) if grpc_remaining is not None else remaining
-
-            response = response_to_proto(self._recommender.recommend(domain_request, time_remaining=time_remaining))
+            response = self._recommend(request, context, started)
         except InvalidRecommendationRequest as exc:
             context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(exc))
         except (OSError, RuntimeError) as exc:
@@ -94,6 +85,54 @@ class RagHandler(rpc.RagServiceServicer):
         self._check_context(context, started)
         logger.info("Recommend request_id=%r mode=%s elapsed_ms=%.0f", request_id, response.mode, (monotonic() - started) * 1000)
         return response
+
+    def InspectRecommendation(self, request: pb.RecommendRequest, context: grpc.ServicerContext) -> pb.RecommendationInspection:
+        started = monotonic()
+        self._check_context(context, started)
+        trace = Diagnostics()
+        inspection = pb.RecommendationInspection()
+        try:
+            inspection.response.CopyFrom(self._recommend(request, context, started, trace))
+        except InvalidRecommendationRequest as exc:
+            inspection.error_code = "INVALID_ARGUMENT"
+            inspection.error_message = str(exc)
+        except (OSError, RuntimeError):
+            inspection.error_code = "UNAVAILABLE"
+            inspection.error_message = "Search unavailable"
+        self._check_context(context, started)
+        trace.timings_ms["rag_total"] = (monotonic() - started) * 1000
+        inspection.diagnostics.CopyFrom(
+            pb.RequestDiagnostics(
+                requested_candidate_limit=trace.requested_candidate_limit,
+                candidates=[
+                    pb.DiagnosticCandidate(
+                        movie=pb.Movie(**asdict(c.movie)), score=c.rrf_score or c.bm25_score or c.e5_score or 0
+                    )
+                    for c in trace.candidates
+                ],
+                llm_candidate_ids=trace.llm_candidate_ids,
+                llm_calls=[asdict(call) for call in trace.llm_calls],
+                timings_ms=trace.timings_ms,
+            )
+        )
+        return inspection
+
+    def _recommend(
+        self, request: pb.RecommendRequest, context: grpc.ServicerContext, started: float, diagnostics: Diagnostics | None = None
+    ) -> pb.RecommendResponse:
+        domain_request = request_from_proto(request)
+        self._validate_filters_and_strategy(domain_request)
+
+        def time_remaining() -> float:
+            if not context.is_active():
+                return 0
+            remaining = self._timeout_seconds - (monotonic() - started)
+            grpc_remaining = context.time_remaining()
+            return min(remaining, grpc_remaining) if grpc_remaining is not None else remaining
+
+        return response_to_proto(
+            self._recommender.recommend(domain_request, diagnostics=diagnostics, time_remaining=time_remaining)
+        )
 
     def _validate_filters_and_strategy(self, request: RecommendRequest) -> None:
         if request.strategy is not None and request.strategy not in self._catalog.available_strategies:

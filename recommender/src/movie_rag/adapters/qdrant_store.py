@@ -7,7 +7,7 @@ from qdrant_client import QdrantClient, models
 from qdrant_client.common.client_exceptions import ResourceExhaustedResponse
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
-from movie_rag.adapters.storage import MovieReader, SearchStore
+from movie_rag.adapters.storage import IndexPoint, IndexWriter, MovieReader, SearchStore
 from movie_rag.encoders.base import DenseVector, SparseVector
 from movie_rag.models import Filters, Movie, SearchHit
 
@@ -30,10 +30,55 @@ def _qdrant_request() -> Generator[None, None, None]:
         raise ConnectionError("Qdrant capacity exhausted") from exc
 
 
-class QdrantStore(SearchStore, MovieReader):
+class QdrantStore(SearchStore, MovieReader, IndexWriter):
     def __init__(self, client: QdrantClient, collection: str) -> None:
         self._client = client
         self._collection = collection
+
+    def exists(self) -> bool:
+        return self._client.collection_exists(self._collection)
+
+    def create(self, *, sparse: bool, dimension: int | None) -> None:
+        vectors = {"semantic": models.VectorParams(size=dimension, distance=models.Distance.COSINE)} if dimension else {}
+        self._client.create_collection(
+            self._collection,
+            vectors_config=vectors,
+            sparse_vectors_config={"bm25": models.SparseVectorParams()} if sparse else {},
+        )
+
+    def upsert(self, points: list[IndexPoint], index_id: str) -> None:
+        batch = []
+        for point in points:
+            vectors = {}
+            if point.sparse is not None:
+                vectors["bm25"] = models.SparseVector(indices=point.sparse.indices, values=point.sparse.values)
+            if point.dense is not None:
+                vectors["semantic"] = point.dense
+            payload = _movie_payload.dump_python(point.movie)
+            payload.update(index_id=index_id, genre_ids=[genre.id for genre in point.movie.genres])
+            batch.append(models.PointStruct(id=point.movie.movie_id, vector=vectors, payload=payload))
+        self._client.upsert(self._collection, points=batch, wait=True)
+
+    def verify(self, *, sparse: bool, dimension: int | None, index_id: str, count: int) -> None:
+        params = self._client.get_collection(self._collection).config.params
+        dense = params.vectors or {}
+        lexical = params.sparse_vectors or {}
+        if (
+            not isinstance(dense, dict)
+            or set(dense) != ({"semantic"} if dimension else set())
+            or set(lexical) != ({"bm25"} if sparse else set())
+        ):
+            raise ValueError("Qdrant named vectors do not match the manifest")
+        if dense and (dense["semantic"].size != dimension or dense["semantic"].distance != models.Distance.COSINE):
+            raise ValueError("Qdrant dense vector configuration mismatch")
+        if sparse and lexical["bm25"].modifier is not None:
+            raise ValueError("Qdrant must use the BM25 weights from the encoder")
+        match_index = models.Filter(must=[models.FieldCondition(key="index_id", match=models.MatchValue(value=index_id))])
+        if (
+            self._client.count(self._collection, exact=True).count != count
+            or self._client.count(self._collection, count_filter=match_index, exact=True).count != count
+        ):
+            raise ValueError("Qdrant collection and manifest refer to different indexes")
 
     def get_movie(self, movie_id: int) -> Movie | None:
         with _qdrant_request():

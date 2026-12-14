@@ -1,6 +1,7 @@
 import math
 from collections import Counter
 from dataclasses import dataclass
+from typing import Self
 
 from movie_rag.encoders.base import SparseVector, TextEncoder
 from movie_rag.encoders.bm25_tokenizer import BM25Tokenizer
@@ -17,6 +18,19 @@ class BM25State:
     avgdl: float
     k1: float
     b: float
+
+    @classmethod
+    def fit(cls, tokenizer: BM25Tokenizer, texts: list[str], *, k1: float, b: float) -> Self:
+        frequencies: Counter[str] = Counter()
+        length = 0
+        for text in texts:
+            tokens = tokenizer.tokenize(text)
+            frequencies.update(set(tokens))
+            length += len(tokens)
+        if not length:
+            raise ValueError("BM25 needs at least one token")
+        terms = sorted(frequencies)
+        return cls(tokenizer.VERSION, terms, [frequencies[term] for term in terms], len(texts), length / len(texts), k1, b)
 
 
 class BM25Encoder(TextEncoder[SparseVector]):

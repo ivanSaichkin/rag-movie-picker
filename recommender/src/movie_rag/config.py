@@ -2,12 +2,17 @@ import tomllib
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import BaseModel, PositiveFloat, PositiveInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, PositiveInt, field_validator, model_validator
 
+from movie_rag.encoders.e5 import E5Encoder
 from movie_rag.models import SearchStrategy
 
 
-class SearchSettings(BaseModel, frozen=True):
+class Settings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class SearchSettings(Settings, frozen=True):
     default_strategy: SearchStrategy = "hybrid"
     default_results: PositiveInt = 10
     max_results: PositiveInt = 50
@@ -26,30 +31,45 @@ class SearchSettings(BaseModel, frozen=True):
         return self
 
 
-class IndexSettings(BaseModel):
-    state_dir: Path
+class IndexSettings(Settings):
+    state_dir: Path = Path("data/index_bm25")
+    dataset_path: Path = Path("movies.csv")
+    batch_size: PositiveInt = 128
     enabled_vectors: set[Literal["bm25", "transformer"]]
 
+    @field_validator("enabled_vectors", mode="before")
+    @classmethod
+    def validate_vectors(cls, vectors: list[str]) -> list[str]:
+        if not isinstance(vectors, (list, set, tuple)) or not vectors or len(set(vectors)) != len(vectors):
+            raise ValueError("Expected distinct index vectors")
+        return vectors
 
-class QdrantSettings(BaseModel):
-    collection: str
+
+class BM25Settings(Settings):
+    k1: PositiveFloat = 1.5
+    b: float = Field(default=0.75, ge=0, le=1)
+    tokenizer: Literal["snowball-ru-en-v1"] = "snowball-ru-en-v1"
+
+
+class QdrantSettings(Settings):
+    collection: str = Field(default="movies", min_length=1)
     url: str | None = None
     path: Path | None = None
 
 
-class TransformerSettings(BaseModel):
+class TransformerSettings(Settings):
     device: str = "cpu"
     batch_size: PositiveInt = 16
     local_only: bool = False
 
 
-class ServerSettings(BaseModel):
+class ServerSettings(Settings):
     address: str = "127.0.0.1:50051"
     workers: PositiveInt = 4
     request_timeout_seconds: PositiveFloat = 60
 
 
-class LLMSettings(BaseModel):
+class LLMSettings(Settings):
     enabled: bool = False
     base_url: str = "https://openrouter.ai/api/v1"
     model: str = ""
@@ -61,15 +81,44 @@ class LLMSettings(BaseModel):
     context_bytes: PositiveInt = 24000
 
 
-class ServiceSettings(BaseModel):
+class ServiceSettings(Settings):
     llm: LLMSettings = LLMSettings()
     index: IndexSettings
-    qdrant: QdrantSettings
-    search: SearchSettings
+    qdrant: QdrantSettings = QdrantSettings(url="http://127.0.0.1:6333")
+    bm25: BM25Settings = BM25Settings()
+    search: SearchSettings = SearchSettings()
     transformer: TransformerSettings = TransformerSettings()
     server: ServerSettings = ServerSettings()
+
+    @property
+    def available_strategies(self) -> list[str]:
+        vectors = sorted(self.index.enabled_vectors)
+        return vectors + ["hybrid"] if len(vectors) == 2 else vectors
+
+    @model_validator(mode="after")
+    def validate_service(self) -> Self:
+        if self.search.default_strategy not in self.available_strategies:
+            raise ValueError("Default strategy unavailable for this index")
+        if self.qdrant.url and self.qdrant.path:
+            raise ValueError("Choose either Qdrant URL or path")
+        return self
+
+    def index_config(self) -> dict:
+        vectors = self.index.enabled_vectors
+        config = {"collection": self.qdrant.collection, "vectors": sorted(vectors), "format": "movie-text-v2"}
+        if "bm25" in vectors:
+            config["bm25"] = self.bm25.model_dump()
+        if "transformer" in vectors:
+            config["transformer"] = {"model": E5Encoder.MODEL_ID, "revision": E5Encoder.REVISION, "normalize": True}
+        return config
 
 
 def load_config(path: Path) -> ServiceSettings:
     with path.open("rb") as stream:
-        return ServiceSettings.model_validate(tomllib.load(stream))
+        settings = ServiceSettings.model_validate(tomllib.load(stream))
+    base = path.resolve().parent
+    settings.index.state_dir = base / settings.index.state_dir
+    settings.index.dataset_path = base / settings.index.dataset_path
+    if settings.qdrant.path is not None:
+        settings.qdrant.path = base / settings.qdrant.path
+    return settings

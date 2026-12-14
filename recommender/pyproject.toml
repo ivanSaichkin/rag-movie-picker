@@ -34,11 +34,12 @@ packages = ["src/movie_rag", "src/rag"]
 [tool.ruff]
 line-length = 130
 target-version = "py312"
-extend-exclude = ["src/rag", "src/movie_rag(legasy)"]
+extend-exclude = ["src/rag"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 markers = ["integration: in-process Qdrant and real gRPC transport", "model: optional locally cached transformer model"]

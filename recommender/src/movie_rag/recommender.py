@@ -1,6 +1,8 @@
 from collections.abc import Callable
+from time import monotonic
 
 from movie_rag.config import SearchSettings
+from movie_rag.diagnostics import Diagnostics
 from movie_rag.models import Recommendation, RecommendRequest, RecommendResponse, Warning
 from movie_rag.ranking.llm_ranker import LLMRanker, RankingResult, RankingUnavailable
 from movie_rag.retrieval import RetrievalPipeline, RetrievalResult
@@ -28,7 +30,13 @@ class Recommender:
         self._movie_count = movie_count
         self._ranker = ranker
 
-    def recommend(self, request: RecommendRequest, *, time_remaining: Callable[[], float] | None = None) -> RecommendResponse:
+    def recommend(
+        self,
+        request: RecommendRequest,
+        *,
+        diagnostics: Diagnostics | None = None,
+        time_remaining: Callable[[], float] | None = None,
+    ) -> RecommendResponse:
         query = request.query.strip()
         if not 1 <= len(query) <= 1000:
             raise InvalidRecommendationRequest("query must contain between 1 and 1000 characters")
@@ -41,12 +49,19 @@ class Recommender:
         if strategy not in ("bm25", "transformer", "hybrid"):
             raise InvalidRecommendationRequest(f"Unknown search strategy: {strategy}")
 
+        candidate_limit = self._candidate_limit(limit, request.candidate_limit)
+        started = monotonic()
+        if diagnostics is not None:
+            diagnostics.requested_candidate_limit = request.candidate_limit or candidate_limit
         result = self._retrieval_pipeline.search(
             query,
             filters=request.filters,
-            candidate_limit=self._candidate_limit(limit, request.candidate_limit),
+            candidate_limit=candidate_limit,
             strategy=strategy,
         )
+        if diagnostics is not None:
+            diagnostics.candidates = result.candidates
+            diagnostics.timings_ms["retrieval"] = (monotonic() - started) * 1000
         warnings = result.warnings.copy()
         if not result.candidates:
             warnings.append(Warning(code="NO_MATCHES", message="Подходящие фильмы не найдены."))
@@ -64,7 +79,12 @@ class Recommender:
         if self._ranker is not None and generate and not request.disable_llm:
             try:
                 ranking = self._ranker.rank(
-                    query, request.filters, result.candidates, limit, timeout=time_remaining() if time_remaining else None
+                    query,
+                    request.filters,
+                    result.candidates,
+                    limit,
+                    diagnostics=diagnostics,
+                    timeout=time_remaining() if time_remaining else None,
                 )
             except RankingUnavailable:
                 warnings.append(Warning(code="GENERATION_UNAVAILABLE", message="Возвращены результаты поиска без оценки модели."))

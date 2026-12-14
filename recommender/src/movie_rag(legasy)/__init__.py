@@ -1,1 +1,0 @@
-"""Movie Picker RAG."""

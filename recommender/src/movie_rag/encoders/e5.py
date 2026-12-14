@@ -1,15 +1,16 @@
-from sentence_transformers import SentenceTransformer
-
 from movie_rag.encoders.base import DenseVector, TextEncoder
 
 
 class E5Encoder(TextEncoder[DenseVector]):
+    DIMENSION = 384
     MODEL_ID = "intfloat/multilingual-e5-small"
     REVISION = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
 
     def __init__(self, *, device: str, batch_size: int, local_only: bool) -> None:
         if batch_size < 1:
             raise ValueError("batch_size must be positive")
+
+        from sentence_transformers import SentenceTransformer
 
         self._model = SentenceTransformer(self.MODEL_ID, revision=self.REVISION, device=device, local_files_only=local_only)
         self._batch_size = batch_size

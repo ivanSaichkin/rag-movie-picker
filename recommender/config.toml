@@ -1,8 +1,8 @@
 [index]
 enabled_vectors = ["bm25", "transformer"]
-state_dir = "data/index_bm25"
-dataset_path = "../../data/raw/TMDB 5000 Movie Dataset/tmdb_5000_movies_ru.csv"
-batch_size = 16
+state_dir = ".state-75k"
+dataset_path = ".state-75k/movies.csv"
+batch_size = 512
 
 [search]
 default_strategy = "hybrid"
@@ -18,7 +18,6 @@ generate_explanations = true
 k1 = 1.5
 b = 0.75
 tokenizer = "snowball-ru-en-v1"
-query_preparation = "none" # Russian corpus: preserve the original query
 
 [transformer]
 device = "cpu"
@@ -27,7 +26,7 @@ local_only = false
 
 [qdrant]
 url = "http://127.0.0.1:6333"
-collection = "movies_ru_v1"
+collection = "movies_popular_75k_v1"
 # path = ".qdrant" # embedded Qdrant instead of the server
 
 [llm]

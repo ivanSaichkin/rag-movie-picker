@@ -1,8 +1,8 @@
 # Standalone BM25: no transformer, no LLM, Russian and English stemming.
 [index]
 enabled_vectors = ["bm25"]
-state_dir = "data/index_bm25/standalone"
-dataset_path = "../../data/raw/TMDB 5000 Movie Dataset/tmdb_5000_movies_ru.csv"
+state_dir = ".state-75k/standalone"
+dataset_path = ".state-75k/movies.csv"
 
 [search]
 default_strategy = "bm25"
@@ -10,11 +10,10 @@ generate_explanations = false
 
 [bm25]
 tokenizer = "snowball-ru-en-v1"
-query_preparation = "none"
 
 [qdrant]
-path = ".qdrant-bm25-ru"
-collection = "movies_bm25_ru_v1"
+path = ".qdrant-bm25-75k"
+collection = "movies_bm25_popular_75k_v1"
 
 [llm]
 enabled = false

@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from typing import Protocol
 
 from movie_rag.encoders.base import DenseVector, SparseVector
@@ -21,3 +22,17 @@ class SearchStore(Protocol):
     def search_sparse(self, vector: SparseVector, *, filters: Filters, limit: int) -> list[SearchHit]: ...
 
     def search_dense(self, vector: DenseVector, *, filters: Filters, limit: int) -> list[SearchHit]: ...
+
+
+@dataclass
+class IndexPoint:
+    movie: Movie
+    sparse: SparseVector | None
+    dense: DenseVector | None
+
+
+class IndexWriter(Protocol):
+    def exists(self) -> bool: ...
+    def create(self, *, sparse: bool, dimension: int | None) -> None: ...
+    def upsert(self, points: list[IndexPoint], index_id: str) -> None: ...
+    def verify(self, *, sparse: bool, dimension: int | None, index_id: str, count: int) -> None: ...

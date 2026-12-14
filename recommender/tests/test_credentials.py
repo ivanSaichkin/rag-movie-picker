@@ -1,6 +1,6 @@
 import pytest
 
-from movie_rag.credentials import read_api_key
+from movie_rag.adapters.openrouter import read_api_key
 
 
 def test_reads_quoted_key_from_env_file(tmp_path, monkeypatch):

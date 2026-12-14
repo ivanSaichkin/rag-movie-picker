@@ -25,7 +25,12 @@ def index(tmp_path):
     catalog = {"movie_count": 1, "genres": [{"id": 878, "name": "Science Fiction"}], "year_from": 2010, "year_to": 2010}
     manifest = {
         "version": 2,
-        "config": {"collection": "movies", "vectors": ["bm25"], "bm25": {"tokenizer": "snowball-ru-en-v1", "k1": 1.5, "b": 0.75}},
+        "config": {
+            "format": "movie-text-v2",
+            "collection": "movies",
+            "vectors": ["bm25"],
+            "bm25": {"tokenizer": "snowball-ru-en-v1", "k1": 1.5, "b": 0.75},
+        },
         "vector_schema": {"enabled_vectors": ["bm25"], "dimension": None},
         "catalog": catalog,
         "bm25": {"tokenizer": "snowball-ru-en-v1", "vocabulary": ["film"], "df": [1], "n": 1, "avgdl": 1, "k1": 1.5, "b": 0.75},
@@ -94,6 +99,10 @@ def test_catalog_and_recommend_over_grpc(index, channel_for_handler):
     assert response.items[0].movie.title == "Film" and response.items[0].movie.genres == catalog.genres
     assert not response.HasField("has_matches") and not response.items[0].HasField("reason")
     assert response.warnings[0].code == "FEWER_RESULTS"
+    inspected = stub.InspectRecommendation(pb.RecommendRequest(query="films", disable_llm=True), timeout=5)
+    assert inspected.response == response
+    assert inspected.diagnostics.candidates[0].movie.title == "Film"
+    assert not inspected.diagnostics.llm_calls
     empty = stub.Recommend(pb.RecommendRequest(query="unmatched"), timeout=5)
     assert empty.mode == "empty" and empty.HasField("has_matches") and not empty.has_matches
     assert empty.HasField("explanation") and empty.warnings[0].code == "NO_MATCHES"

@@ -1,9 +1,11 @@
 import json
 from dataclasses import asdict
+from time import monotonic
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError, field_validator
 
+from movie_rag.diagnostics import Diagnostics, LLMCallTrace
 from movie_rag.models import Candidate, Filters
 
 
@@ -12,7 +14,9 @@ class RankingUnavailable(Exception):
 
 
 class RankingClient(Protocol):
-    def complete(self, system: str, user: str, schema: dict, *, timeout: float | None) -> str: ...
+    def complete(
+        self, system: str, user: str, schema: dict, *, timeout: float | None, trace: LLMCallTrace | None = None
+    ) -> str: ...
 
 
 class MovieAssessment(BaseModel):
@@ -57,7 +61,14 @@ class LLMRanker:
         self._context_bytes = context_bytes
 
     def rank(
-        self, query: str, filters: Filters, candidates: list[Candidate], limit: int, *, timeout: float | None = None
+        self,
+        query: str,
+        filters: Filters,
+        candidates: list[Candidate],
+        limit: int,
+        *,
+        diagnostics: Diagnostics | None = None,
+        timeout: float | None = None,
     ) -> RankingResult:
         payload = {"query": query, "filters": asdict(filters), "limit": limit, "candidates": []}
         used = len(SYSTEM_PROMPT.encode()) + len(_json(payload).encode())
@@ -80,12 +91,32 @@ class LLMRanker:
         if not cards:
             raise RankingUnavailable("No complete candidate card fits the context budget")
         payload["candidates"] = cards
-        content = self._client.complete(SYSTEM_PROMPT, _json(payload), RankingResult.model_json_schema(), timeout=timeout)
+        trace = None
+        if diagnostics is not None:
+            diagnostics.llm_candidate_ids = [card["movie_id"] for card in cards]
+            trace = LLMCallTrace()
+            diagnostics.llm_calls.append(trace)
+        started = monotonic()
+        try:
+            content = self._client.complete(
+                SYSTEM_PROMPT, _json(payload), RankingResult.model_json_schema(), timeout=timeout, trace=trace
+            )
+            return self._validate(content, {card["movie_id"] for card in cards})
+        except RankingUnavailable as exc:
+            if trace is not None:
+                trace.validation_error = str(exc)
+            raise
+        finally:
+            if trace is not None:
+                trace.elapsed_ms = (monotonic() - started) * 1000
+
+    @staticmethod
+    def _validate(content: str, expected: set[int]) -> RankingResult:
         try:
             result = RankingResult.model_validate_json(content, strict=True)
         except ValidationError as exc:
             raise RankingUnavailable("Invalid ranking response") from exc
         ids = [assessment.movie_id for assessment in result.assessments]
-        if len(ids) != len(cards) or set(ids) != {card["movie_id"] for card in cards}:
+        if len(ids) != len(expected) or set(ids) != expected:
             raise RankingUnavailable("Expected one assessment per supplied movie")
         return result
