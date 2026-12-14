@@ -575,14 +575,29 @@ posterView.addEventListener('click', event => {
 });
 posterView.addEventListener('close', () => posterPreview.replaceChildren());
 
-function bindCaseSelection(card, select) {
+async function recordCardOpen(movieId, recommendationId) {
+  if (!account) return;
+  const { signal } = session;
+  try {
+    await client.recordMovieEvent({
+      event_id: crypto.randomUUID(), action: 'card_open',
+      movie_id: Number(movieId), recommendation_id: recommendationId,
+    }, { signal });
+  } catch (error) {
+    if (!signal.aborted) console.warn('Не удалось записать открытие карточки.', error.status);
+  }
+}
+
+function bindCaseSelection(card, select, recommendationId = null) {
   card.setAttribute('aria-haspopup', 'dialog');
   card.addEventListener('pointermove', (event) => {
     if (event.pointerType === 'mouse' && !event.buttons) select(false);
   });
   card.addEventListener('click', () => {
-    if (card.getAttribute('aria-pressed') === 'true') openPoster(card);
-    else select(true);
+    if (card.getAttribute('aria-pressed') === 'true') {
+      openPoster(card);
+      recordCardOpen(card.dataset.movieId, recommendationId);
+    } else select(true);
   });
 }
 
@@ -703,7 +718,9 @@ function renderResponse(response) {
   const usedScenes = new Set();
   const frames = items.map((movie, index) => {
     const card = dvdCase(movie, 'filmstrip-frame', usedScenes);
-    bindCaseSelection(card, (scroll) => select(index, { scroll }));
+    // A failed history write leaves no snapshot the server can verify.
+    const source = response.history_id === null ? null : response.recommendation_id;
+    bindCaseSelection(card, (scroll) => select(index, { scroll }), source);
     strip.append(card);
     return card;
   });

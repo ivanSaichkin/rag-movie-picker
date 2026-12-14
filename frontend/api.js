@@ -84,6 +84,10 @@ export class MoviePickerApi {
     return this.#authorized('/catalog', { signal });
   }
 
+  recordMovieEvent(body, { signal } = {}) {
+    return this.#authorized('/movie-events', { method: 'POST', body, signal });
+  }
+
   recommend(body, { signal, guest = false } = {}) {
     if (guest) return request('/guest/recommendations', { method: 'POST', body, signal });
     return this.#authorized('/recommendations', { method: 'POST', body, signal });

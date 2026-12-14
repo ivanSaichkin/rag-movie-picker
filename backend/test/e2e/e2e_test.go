@@ -36,7 +36,8 @@ const (
 	e2eEmail  = "e2e@example.com"
 )
 
-func TestBackendEndToEnd(t *testing.T) {
+func startBackend(t *testing.T, httpAddress, origin string) (string, string) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 
@@ -46,7 +47,6 @@ func TestBackendEndToEnd(t *testing.T) {
 	}
 
 	ragAddress := startFakeRAG(t)
-	httpAddress := freeAddress(t)
 	metricsAddress := freeAddress(t)
 
 	cfg := config.Config{
@@ -56,7 +56,7 @@ func TestBackendEndToEnd(t *testing.T) {
 		LogLevel:               slog.LevelDebug,
 		DatabaseURL:            dsn,
 		PostgresMaxConnections: 5,
-		AllowedOrigin:          e2eOrigin,
+		AllowedOrigin:          origin,
 		JWTSecret:              e2eSecret,
 		AccessTokenTTL:         15 * time.Minute,
 		RefreshTokenTTL:        time.Hour,
@@ -93,6 +93,12 @@ func TestBackendEndToEnd(t *testing.T) {
 	waitForHealth(t, baseURL+"/health")
 	waitForMetrics(t, "http://"+metricsAddress+"/metrics")
 
+	return baseURL, dsn
+}
+
+func TestBackendEndToEnd(t *testing.T) {
+	ctx := t.Context()
+	baseURL, _ := startBackend(t, freeAddress(t), e2eOrigin)
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		t.Fatalf("cookie jar: %v", err)

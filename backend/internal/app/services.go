@@ -16,8 +16,10 @@ import (
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/infrastructure/services/catalog"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/infrastructure/services/cleanup"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/infrastructure/services/history"
+	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/infrastructure/services/movieevents"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/infrastructure/services/recommendation"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/infrastructure/services/usermovies"
+	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/interfaces/http/handlers"
 	platformmetrics "github.com/ivanSaichkin/rag-movie-picker/backend/internal/platform/metrics"
 )
 
@@ -30,6 +32,7 @@ type services struct {
 	recommendationService ports.RecommendationService
 	chatRepository        ports.ChatRepository
 	historyService        ports.HistoryService
+	movieEvents           handlers.MovieEventRecorder
 	userMovieService      ports.UserMovieService
 	tokenIssuer           ports.AccessTokenIssuer
 	cleaner               *cleanup.RefreshTokenCleaner
@@ -75,6 +78,7 @@ func newServices(infra *infrastructure, cfg config.Config, logger *slog.Logger, 
 		recommendationService: recommendation.NewService(catalogService, ragClient, historyRepository, logger),
 		chatRepository:        historyRepository,
 		historyService:        history.NewService(historyRepository),
+		movieEvents:           movieevents.NewService(postgres.NewMovieEvents(infra.pool)),
 		userMovieService:      usermovies.NewService(userMovieRepository, ragClient),
 		tokenIssuer:           tokenIssuer,
 		cleaner:               cleanup.NewRefreshTokenCleaner(refreshTokens, logger),

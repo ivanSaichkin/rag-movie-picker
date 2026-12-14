@@ -174,7 +174,7 @@ func int32Pointer(value int32) *int32 {
 func TestLegacyChatMigrationAndIsolation(t *testing.T) {
 	dsn, pool := newTestDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Down(dsn, 1); err != nil {
+	if err := postgres.Down(dsn, 2); err != nil {
 		t.Fatal(err)
 	}
 	users := postgres.NewUserRepository(pool)

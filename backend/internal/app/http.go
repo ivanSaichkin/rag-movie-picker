@@ -29,6 +29,7 @@ func newHTTPServer(cfg config.Config, logger *slog.Logger, infra *infrastructure
 		Recommendation:      recommendationHandler,
 		Chats:               handlers.NewChatHandler(appServices.chatRepository),
 		History:             historyHandler,
+		MovieEvent:          handlers.RecordMovieEvent(appServices.movieEvents),
 		UserMovies:          userMovieHandler,
 		Authenticate:        middleware.Authenticate(appServices.tokenIssuer),
 		AllowedOrigin:       cfg.AllowedOrigin,

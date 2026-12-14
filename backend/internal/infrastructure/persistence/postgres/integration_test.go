@@ -72,7 +72,7 @@ func TestMigrationsApplyAndRollback(t *testing.T) {
 		t.Fatalf("version = %d dirty = %t, want %d and clean", version, dirty, latest)
 	}
 
-	for _, table := range []string{"users", "refresh_tokens", "search_history", "user_movies", "chats"} {
+	for _, table := range []string{"users", "refresh_tokens", "search_history", "user_movies", "chats", "movie_events"} {
 		if !tableExists(t, ctx, pool, table) {
 			t.Fatalf("table %q is missing after up", table)
 		}
@@ -114,7 +114,7 @@ func TestReadinessRequiresCurrentSchema(t *testing.T) {
 	if err == nil {
 		t.Fatal("readiness must fail when migrations are absent")
 	}
-	if !strings.Contains(err.Error(), "schema version 1") {
+	if !strings.Contains(err.Error(), "schema version 2") {
 		t.Fatalf("error %q must report the applied version", err)
 	}
 }

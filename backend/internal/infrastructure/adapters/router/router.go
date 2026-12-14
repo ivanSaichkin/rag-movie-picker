@@ -33,6 +33,7 @@ type Params struct {
 	Recommendation      *handlers.RecommendationHandler
 	Chats               *handlers.ChatHandler
 	History             *handlers.HistoryHandler
+	MovieEvent          gin.HandlerFunc
 	UserMovies          *handlers.UserMovieHandler
 	Authenticate        gin.HandlerFunc
 	AllowedOrigin       string
@@ -112,6 +113,9 @@ func New(params Params) *gin.Engine {
 		v1.GET("/history", with(params.Authenticate, params.History.List)...)
 		v1.GET("/history/:id", with(params.Authenticate, params.History.Get)...)
 		v1.DELETE("/history/:id", with(params.Authenticate, params.History.Delete)...)
+	}
+	if params.MovieEvent != nil {
+		v1.POST("/movie-events", with(params.Authenticate, params.MovieEvent)...)
 	}
 	if params.UserMovies != nil {
 		v1.GET("/my/movies", with(params.Authenticate, params.UserMovies.List)...)
