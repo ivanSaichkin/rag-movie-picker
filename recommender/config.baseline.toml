@@ -5,6 +5,8 @@ dataset_path = ".state-75k/movies.csv"
 batch_size = 512
 
 [search]
+query_preparer = false
+genre_preferences = false
 default_strategy = "hybrid"
 default_results = 10
 max_results = 50

@@ -1,9 +1,11 @@
 from collections.abc import Callable
+from dataclasses import replace
 from time import monotonic
 
 from movie_rag.config import SearchSettings
 from movie_rag.diagnostics import Diagnostics
-from movie_rag.models import Recommendation, RecommendRequest, RecommendResponse, Warning
+from movie_rag.genres import GenreGroups, genre_candidate, parse_genres, rank_genres
+from movie_rag.models import Filters, Recommendation, RecommendRequest, RecommendResponse, Warning
 from movie_rag.ranking.llm_ranker import LLMRanker, RankingResult, RankingUnavailable
 from movie_rag.retrieval import RetrievalPipeline, RetrievalResult
 
@@ -62,6 +64,8 @@ class Recommender:
             candidate_limit=candidate_limit,
             strategy=strategy,
         )
+        if self._settings.genre_preferences and (groups := parse_genres(search_query)):
+            result = self._apply_genres(result, groups, search_query, request.filters, limit, candidate_limit)
         if diagnostics is not None:
             diagnostics.candidates = result.candidates
             diagnostics.timings_ms["retrieval"] = (monotonic() - started) * 1000
@@ -98,6 +102,36 @@ class Recommender:
         if len(items) < limit:
             warnings.append(Warning(code="FEWER_RESULTS", message="Найдено меньше фильмов, чем запрошено."))
         return RecommendResponse(mode="retrieval_only", strategy_used=result.strategy_used, items=items, warnings=warnings)
+
+    def _apply_genres(
+        self, result: RetrievalResult, groups: GenreGroups, query: str, filters: Filters, limit: int, candidate_limit: int
+    ) -> RetrievalResult:
+        pool = [genre_candidate(item, groups) for item in result.candidates]
+        warnings = result.warnings.copy()
+        # Narrow the form's OR filter only when the resulting genre implies it.
+        if len(groups) > 1 and limit > 1:
+            for group in groups[:limit]:
+                if len(group) != 1 or any(group <= item.matched_genres for item in pool):
+                    continue
+                genre = next(iter(group))
+                if filters.genre_ids and genre not in filters.genre_ids:
+                    continue
+                try:
+                    extra = self._retrieval_pipeline.search(
+                        query,
+                        filters=replace(filters, genre_ids=[genre]),
+                        candidate_limit=candidate_limit,
+                        strategy=result.strategy_used,
+                    )
+                except (OSError, RuntimeError):
+                    warnings.append(Warning(code="RETRIEVAL_DEGRADED", message="Недоступен дополнительный поиск по жанру."))
+                    continue
+                warnings.extend(extra.warnings)
+                if extra.candidates:
+                    item = extra.candidates[0]
+                    if all(old.movie.movie_id != item.movie.movie_id for old in pool):
+                        pool.append(genre_candidate(item, groups, genre))
+        return replace(result, candidates=rank_genres(pool, groups, limit)[:candidate_limit], warnings=warnings)
 
     @staticmethod
     def _ranked_response(result: RetrievalResult, ranking: RankingResult, limit: int) -> RecommendResponse:

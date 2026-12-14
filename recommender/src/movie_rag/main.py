@@ -17,6 +17,7 @@ from movie_rag.encoders.bm25 import BM25Encoder, BM25State
 from movie_rag.encoders.bm25_tokenizer import BM25Tokenizer
 from movie_rag.encoders.e5 import E5Encoder
 from movie_rag.indexing import import_index, read_manifest, verify_index
+from movie_rag.query import prepare_query
 from movie_rag.ranking.llm_ranker import LLMRanker
 from movie_rag.recommender import Recommender
 from movie_rag.retrieval import RetrievalPipeline
@@ -66,7 +67,13 @@ def build_handler(
     pipeline = RetrievalPipeline(
         sparse, dense, store, rrf_k=search.rrf_k, bm25_weight=search.rrf_bm25_weight, e5_weight=search.rrf_e5_weight
     )
-    recommender = Recommender(pipeline, search, movie_count=catalog.movie_count, ranker=ranker)
+    recommender = Recommender(
+        pipeline,
+        search,
+        movie_count=catalog.movie_count,
+        ranker=ranker,
+        query_preparer=prepare_query if search.query_preparer else None,
+    )
     return RagHandler(recommender, catalog, movie_reader=store, timeout_seconds=settings.server.request_timeout_seconds)
 
 

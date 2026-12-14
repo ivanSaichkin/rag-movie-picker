@@ -13,6 +13,8 @@ class Settings(BaseModel):
 
 
 class SearchSettings(Settings, frozen=True):
+    query_preparer: bool = Field(default=False, strict=True)
+    genre_preferences: bool = Field(default=False, strict=True)
     default_strategy: SearchStrategy = "hybrid"
     default_results: PositiveInt = 10
     max_results: PositiveInt = 50
