@@ -12,6 +12,7 @@ import (
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/interfaces/http/dto"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/interfaces/http/handlers"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/interfaces/http/server/middleware"
+	platformmetrics "github.com/ivanSaichkin/rag-movie-picker/backend/internal/platform/metrics"
 )
 
 // Limiters holds the per-route rate limiting middleware. A nil limiter is
@@ -20,6 +21,7 @@ type Limiters struct {
 	Login    gin.HandlerFunc
 	Register gin.HandlerFunc
 	Refresh  gin.HandlerFunc
+	Guest    gin.HandlerFunc
 }
 
 // Params describes the handlers and middleware registered by the router.
@@ -29,12 +31,14 @@ type Params struct {
 	Auth                *handlers.AuthHandler
 	Catalog             *handlers.CatalogHandler
 	Recommendation      *handlers.RecommendationHandler
+	Chats               *handlers.ChatHandler
 	History             *handlers.HistoryHandler
 	UserMovies          *handlers.UserMovieHandler
 	Authenticate        gin.HandlerFunc
 	AllowedOrigin       string
 	FrontendDir         string
 	RegistrationEnabled bool
+	Metrics             *platformmetrics.Metrics
 	Limiters            Limiters
 }
 
@@ -53,12 +57,15 @@ func New(params Params) *gin.Engine {
 	engine.RedirectTrailingSlash = false
 	engine.RedirectFixedPath = false
 
-	engine.Use(
+	chain := []gin.HandlerFunc{
 		middleware.RequestID(),
 		middleware.Logging(params.Logger),
-		middleware.Recovery(),
-		middleware.CheckOrigin(params.AllowedOrigin),
-	)
+	}
+	if params.Metrics != nil {
+		chain = append(chain, middleware.Metrics(params.Metrics))
+	}
+	chain = append(chain, middleware.Recovery(), middleware.CheckOrigin(params.AllowedOrigin))
+	engine.Use(chain...)
 
 	engine.NoRoute(func(c *gin.Context) {
 		dto.Abort(c, dto.CodeNotFound, "Ресурс не найден")
@@ -88,11 +95,18 @@ func New(params Params) *gin.Engine {
 	auth.GET("/me", with(params.Authenticate, params.Auth.CurrentUser)...)
 
 	if params.Catalog != nil {
+		v1.GET("/guest/catalog", params.Catalog.Catalog)
 		v1.GET("/catalog", with(params.Authenticate, params.Catalog.Catalog)...)
 		v1.GET("/movies/:movie_id", with(params.Authenticate, params.Catalog.Movie)...)
 	}
 	if params.Recommendation != nil {
+		v1.POST("/guest/recommendations", with(params.Limiters.Guest, params.Recommendation.RecommendGuest)...)
 		v1.POST("/recommendations", with(params.Authenticate, params.Recommendation.Recommend)...)
+	}
+	if params.Chats != nil {
+		v1.GET("/chats", with(params.Authenticate, params.Chats.List)...)
+		v1.GET("/chats/:id", with(params.Authenticate, params.Chats.Get)...)
+		v1.DELETE("/chats/:id", with(params.Authenticate, params.Chats.Delete)...)
 	}
 	if params.History != nil {
 		v1.GET("/history", with(params.Authenticate, params.History.List)...)

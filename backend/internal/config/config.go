@@ -13,10 +13,11 @@ import (
 )
 
 const (
-	defaultHTTPAddr   = "127.0.0.1:8080"
-	defaultLogLevel   = slog.LevelInfo
-	defaultPGMaxConns = 10
-	maxPGMaxConns     = 100
+	defaultHTTPAddr    = "127.0.0.1:8080"
+	defaultMetricsAddr = ""
+	defaultLogLevel    = slog.LevelInfo
+	defaultPGMaxConns  = 10
+	maxPGMaxConns      = 100
 
 	defaultAllowedOrigin     = "http://127.0.0.1:8080"
 	defaultAccessTokenTTL    = 15 * time.Minute
@@ -28,6 +29,7 @@ const (
 	defaultRateLimitAuthPerMinute    = 10
 	defaultRateLimitRegisterPerHour  = 20
 	defaultRateLimitRefreshPerMinute = 60
+	defaultRateLimitGuestPerMinute   = 10
 	defaultRAGGRPCAddress            = "127.0.0.1:50051"
 	defaultRAGTimeout                = 30 * time.Second
 	minJWTSecretLength               = 32
@@ -50,11 +52,20 @@ type Argon2Config struct {
 	Parallelism uint8
 }
 
-// RateLimitConfig holds the per-window request limits for authentication.
+// RateLimitConfig holds per-window request limits for public routes.
 type RateLimitConfig struct {
 	AuthPerMinute    int64
 	RegisterPerHour  int64
 	RefreshPerMinute int64
+	GuestPerMinute   int64
+}
+
+// GuestSearchLimit also supplies the default for programmatically built configs.
+func (c RateLimitConfig) GuestSearchLimit() int64 {
+	if c.GuestPerMinute == 0 {
+		return defaultRateLimitGuestPerMinute
+	}
+	return c.GuestPerMinute
 }
 
 // RedisConfig describes the optional Redis connection. An empty address means
@@ -69,6 +80,7 @@ type RedisConfig struct {
 // Config is the runtime configuration of the API service.
 type Config struct {
 	HTTPAddress            string
+	MetricsAddress         string
 	FrontendDir            string
 	LogLevel               slog.Level
 	DatabaseURL            string
@@ -92,6 +104,7 @@ type Config struct {
 func Load() (Config, error) {
 	cfg := Config{
 		HTTPAddress:            defaultHTTPAddr,
+		MetricsAddress:         defaultMetricsAddr,
 		LogLevel:               defaultLogLevel,
 		PostgresMaxConnections: defaultPGMaxConns,
 		AllowedOrigin:          defaultAllowedOrigin,
@@ -106,6 +119,7 @@ func Load() (Config, error) {
 			AuthPerMinute:    defaultRateLimitAuthPerMinute,
 			RegisterPerHour:  defaultRateLimitRegisterPerHour,
 			RefreshPerMinute: defaultRateLimitRefreshPerMinute,
+			GuestPerMinute:   defaultRateLimitGuestPerMinute,
 		},
 		Redis:          RedisConfig{Database: redisDefaultDB, Timeout: defaultRedisTimeout},
 		RAGGRPCAddress: defaultRAGGRPCAddress,
@@ -113,6 +127,9 @@ func Load() (Config, error) {
 	}
 
 	if err := loadHTTP(&cfg); err != nil {
+		return Config{}, err
+	}
+	if err := loadMetrics(&cfg); err != nil {
 		return Config{}, err
 	}
 	if err := loadDatabase(&cfg); err != nil {
@@ -151,6 +168,19 @@ func loadHTTP(cfg *Config) error {
 		return err
 	}
 	cfg.LogLevel = level
+	return nil
+}
+
+func loadMetrics(cfg *Config) error {
+	if raw, ok := os.LookupEnv("METRICS_ADDR"); ok {
+		cfg.MetricsAddress = strings.TrimSpace(raw)
+	}
+	if cfg.MetricsAddress == "" {
+		return nil
+	}
+	if err := validateAddr(cfg.MetricsAddress); err != nil {
+		return fmt.Errorf("METRICS_ADDR: %w", err)
+	}
 	return nil
 }
 
@@ -273,6 +303,7 @@ func loadRateLimit(cfg *Config) error {
 		{"RATE_LIMIT_AUTH_PER_MINUTE", &cfg.RateLimit.AuthPerMinute},
 		{"RATE_LIMIT_REGISTER_PER_HOUR", &cfg.RateLimit.RegisterPerHour},
 		{"RATE_LIMIT_REFRESH_PER_MINUTE", &cfg.RateLimit.RefreshPerMinute},
+		{"RATE_LIMIT_GUEST_PER_MINUTE", &cfg.RateLimit.GuestPerMinute},
 	}
 	for _, limit := range limits {
 		raw, ok := os.LookupEnv(limit.key)
