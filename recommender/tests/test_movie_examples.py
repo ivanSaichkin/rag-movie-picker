@@ -4,7 +4,6 @@ from unittest.mock import Mock
 import pytest
 
 from movie_rag.config import SearchSettings
-from movie_rag.exclusions import ExclusionPipeline
 from movie_rag.models import Filters, Genre, Movie, RecommendRequest, SearchHit
 from movie_rag.movie_titles import MovieExamples, MovieTitles
 from movie_rag.query import prepare_query
@@ -75,17 +74,17 @@ def test_shared_neighbor_wins_and_repeats_do_not_change_ranks(titles, strategy):
         store.reset_mock()
 
 
-def test_bind_before_exclusions_and_genre_ranking(titles):
+@pytest.mark.parametrize(("rerank", "expected"), [(False, [11, 12]), (True, [12, 11])])
+def test_bind_before_exclusions_and_genre_ranking(titles, rerank, expected):
     store, dense = Mock(), Mock()
     store.search_similar.return_value = hits(1, 3, 4, 10, 12, 11)
     store.search_dense.return_value = hits(4, 10, 12, 11)
     pipeline = RetrievalPipeline(None, dense, store, movie_titles=titles)
     query = "Посоветуйте комедию как Stay 2005 и Остров проклятых, но не как Донни Дарко, без ужасов"
-    bound, text = pipeline.bind_examples(prepare_query(query))
-    settings = SearchSettings(genre_preferences=True, query_preparer=True)
-    service = Recommender(ExclusionPipeline(bound), settings, movie_count=100, query_preparer=lambda _: text)
+    settings = SearchSettings(genre_preferences=True, query_preparer=True, movie_titles=True, exclusions=True, rerank=rerank)
+    service = Recommender(pipeline, settings, movie_count=100, query_preparer=prepare_query)
     result = service.recommend(RecommendRequest(query, limit=2, strategy="transformer", disable_llm=True))
-    assert [item.movie.movie_id for item in result.items] == [11, 12]
+    assert [item.movie.movie_id for item in result.items] == expected
     assert [call.args[0] for call in store.search_similar.call_args_list] == [1, 3]
     dense.encode_query.assert_called_once_with("комедию")
 

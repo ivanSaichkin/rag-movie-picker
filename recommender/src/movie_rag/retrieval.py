@@ -148,4 +148,6 @@ class BoundExamples:
     examples: MovieExamples
 
     def search(self, query: str, *, filters: Filters, candidate_limit: int, strategy: SearchStrategy) -> RetrievalResult:
-        return self.pipeline._retrieve(replace(self.examples, text=query), filters, candidate_limit, strategy)
+        # With a positive example, the generic fallback for a negative-only clause adds noise.
+        text = "" if self.examples.positive and query.casefold() == "фильм" else query
+        return self.pipeline._retrieve(replace(self.examples, text=text), filters, candidate_limit, strategy)

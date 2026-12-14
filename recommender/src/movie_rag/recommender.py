@@ -1,6 +1,7 @@
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from time import monotonic
+from typing import Protocol, runtime_checkable
 
 from movie_rag.config import SearchSettings
 from movie_rag.diagnostics import Diagnostics
@@ -10,6 +11,11 @@ from movie_rag.models import Candidate, Filters, Recommendation, RecommendReques
 from movie_rag.ranking.llm_ranker import LLMRanker, RankingResult, RankingUnavailable
 from movie_rag.ranking.weighted import FeatureProvider, rerank
 from movie_rag.retrieval import RetrievalResult
+
+
+@runtime_checkable
+class ExampleBinder(Protocol):
+    def bind_examples(self, query: str) -> tuple[SearchPipeline, str]: ...
 
 
 class InvalidRecommendationRequest(ValueError):
@@ -63,6 +69,9 @@ class Recommender:
             diagnostics.requested_candidate_limit = request.candidate_limit or candidate_limit
         search_query = query if self._query_preparer is None else self._query_preparer(query)
         pipeline = self._retrieval_pipeline
+        if self._settings.movie_titles and isinstance(pipeline, ExampleBinder):
+            # Keep excluded IDs bound to the request before removing negative text.
+            pipeline, search_query = pipeline.bind_examples(search_query)
         if self._settings.exclusions:
             parsed = parse_exclusions(search_query)
             pipeline = ExclusionPipeline(pipeline, parsed=parsed, defer_penalty=self._settings.rerank)
