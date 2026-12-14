@@ -1,7 +1,9 @@
 import hashlib
 import json
+import os
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from pathlib import Path
 from unittest.mock import Mock
 
 import grpc
@@ -13,7 +15,8 @@ from qdrant_client.http.exceptions import ResponseHandlingException
 from movie_rag.adapters.grpc_handler import RagHandler, request_from_proto
 from movie_rag.adapters.openrouter import OpenRouterClient
 from movie_rag.adapters.qdrant_store import QdrantStore
-from movie_rag.config import ServiceSettings
+from movie_rag.config import ServiceSettings, load_config
+from movie_rag.indexing import read_manifest
 from movie_rag.main import build_handler
 from movie_rag.ranking.llm_ranker import LLMRanker
 from rag.v1 import rag_pb2 as pb
@@ -171,7 +174,10 @@ def test_llm_over_grpc_uses_catalog_card_and_explicit_request_override(index, ch
     settings.llm.model = "test-model"
     settings.search = settings.search.model_copy(update={"generate_explanations": False})
 
+    calls = []
+
     def respond(request):
+        calls.append(request)
         messages = json.loads(request.content)["messages"]
         (card,) = json.loads(messages[1]["content"])["candidates"]
         assert card["title"] == "Film" and card["genres"] == ["Science Fiction"]
@@ -181,7 +187,50 @@ def test_llm_over_grpc_uses_catalog_card_and_explicit_request_override(index, ch
     with httpx.Client(transport=httpx.MockTransport(respond)) as http:
         ranker = LLMRanker(OpenRouterClient(http, settings.llm, "test"), context_bytes=settings.llm.context_bytes)
         stub = channel_for_handler(build_handler(settings, manifest_path, qdrant, ranker=ranker))
+        guest = pb.RecommendRequest(query="films", limit=1, generate_explanations=True, disable_llm=True)
+        before = stub.Recommend(guest, timeout=5)
         response = stub.Recommend(pb.RecommendRequest(query="films", limit=1, generate_explanations=True), timeout=5)
+        after = stub.Recommend(guest, timeout=5)
+    assert len(calls) == 1
+    assert before == after and after.mode == "retrieval_only"
+    assert after.items == response.items and not after.HasField("explanation")
     assert response.mode == "generated" and response.strategy_used == "bm25" and response.has_matches
     assert response.explanation == "Начните с Film."
     assert response.items[0].movie.title == "Film" and not response.items[0].HasField("reason")
+
+
+@pytest.mark.model
+@pytest.mark.skipif(os.getenv("RUN_BASELINE_75K") != "1", reason="Requires the private 75k snapshot, Qdrant and cached E5")
+def test_replay_baseline_75k(channel_for_handler):
+    root = Path(__file__).resolve().parents[1]
+    settings = load_config(root / "config.baseline.toml")
+    assert not settings.llm.enabled and settings.transformer.local_only
+    manifest = settings.index.state_dir / "manifest.json"
+    assert read_manifest(manifest)["index_id"] == "3146c16fd38e1faa91d5b8ea2af8a72f4490ce6f1872137e3493f562aef6b511"
+
+    snapshot = (root.parent / "evaluation/results/baseline-75k-top5.json").read_bytes()
+    assert hashlib.sha256(snapshot).hexdigest() == "f342c1899c5e45f9136b966bb64f0d54e8e091958908dc58d42491c637c6adbb"
+    cases = json.loads(snapshot)["requests"]
+    assert len(cases) == 10
+    with closing(QdrantClient(url=settings.qdrant.url, timeout=10)) as client:
+        stub = channel_for_handler(build_handler(settings, manifest, client))
+        catalog = stub.GetCatalog(pb.GetCatalogRequest(), timeout=5)
+        assert catalog.movie_count == 75000 and catalog.default_strategy == "hybrid"
+        for case in cases:
+            request = pb.RecommendRequest(
+                query=case["query"],
+                filters=pb.Filters(**case["filters"]),
+                strategy=case["requested_strategy"],
+                limit=case["requested_k"],
+                generate_explanations=False,
+                disable_llm=True,
+            )
+            expected = [item["movie_id"] for item in case["items"]]
+            for attempt in (1, 2):
+                result = stub.Recommend(request, timeout=60)
+                label = (case["query_id"], attempt)
+                assert result.mode == case["mode"] == "retrieval_only", label
+                assert result.strategy_used == case["strategy_used"] == "hybrid", label
+                assert len(result.items) == request.limit == 5, label
+                assert [item.movie.movie_id for item in result.items] == expected, label
+                assert not result.warnings, label
