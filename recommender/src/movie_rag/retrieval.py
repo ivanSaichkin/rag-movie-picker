@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from movie_rag.adapters.storage import SearchStore
 from movie_rag.encoders.base import DenseVector, SparseVector, TextEncoder
 from movie_rag.models import Candidate, Filters, SearchHit, SearchStrategy, Warning
+from movie_rag.movie_titles import TitleResolver
 from movie_rag.ranking.rrf import collect_candidates, fuse_rrf, validate_rrf
 
 
@@ -23,7 +24,9 @@ class RetrievalPipeline:
         rrf_k: int = 60,
         bm25_weight: float = 1.0,
         e5_weight: float = 1.0,
+        movie_titles: TitleResolver | None = None,
     ) -> None:
+        self._movie_titles = movie_titles
         validate_rrf(rrf_k, bm25_weight, e5_weight)
         self._bm25_weight = bm25_weight
         self._e5_weight = e5_weight
@@ -49,18 +52,19 @@ class RetrievalPipeline:
         if strategy not in ("bm25", "transformer", "hybrid"):
             raise ValueError(f"Unknown search strategy: {strategy}")
 
+        example = self._movie_titles.resolve(query) if self._movie_titles is not None else None
         branches = ("bm25", "transformer") if strategy == "hybrid" else (strategy,)
         sparse_hits: list[SearchHit] | None = None
         dense_hits: list[SearchHit] | None = None
         failures: dict[str, OSError | RuntimeError] = {}
         if "bm25" in branches:
             try:
-                sparse_hits = self._search_bm25(query, filters, candidate_limit)
+                sparse_hits = self._search_branch(query, example, filters, candidate_limit, sparse=True)
             except (OSError, RuntimeError) as exc:
                 failures["bm25"] = exc
         if "transformer" in branches:
             try:
-                dense_hits = self._search_e5(query, filters, candidate_limit)
+                dense_hits = self._search_branch(query, example, filters, candidate_limit, sparse=False)
             except (OSError, RuntimeError) as exc:
                 failures["transformer"] = exc
 
@@ -84,6 +88,12 @@ class RetrievalPipeline:
         used: SearchStrategy = "bm25" if sparse_hits is not None else "transformer"
         warnings = [Warning(code="RETRIEVAL_DEGRADED", message=f"Ветка {branch} недоступна.") for branch in failures]
         return RetrievalResult(candidates[:candidate_limit], used, warnings)
+
+    def _search_branch(self, query: str, example: int | None, filters: Filters, limit: int, *, sparse: bool) -> list[SearchHit]:
+        if example is None:
+            return self._search_bm25(query, filters, limit) if sparse else self._search_e5(query, filters, limit)
+        hits = self._store.search_similar(example, sparse=sparse, filters=filters, limit=limit + 1)
+        return [hit for hit in hits if hit.movie.movie_id != example][:limit]
 
     def _search_bm25(self, query: str, filters: Filters, limit: int) -> list[SearchHit]:
         if self._sparse_encoder is None:

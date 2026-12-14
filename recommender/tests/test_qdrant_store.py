@@ -65,3 +65,12 @@ def test_no_matches(store):
     assert store.search_sparse(SparseVector([], []), filters=Filters(), limit=2) == []
     assert store.search_sparse(SparseVector([99], [1.0]), filters=Filters(), limit=2) == []
     assert store.search_dense([1.0, 0.0], filters=Filters(year_from=2030), limit=2) == []
+
+
+@pytest.mark.parametrize("sparse", [True, False])
+def test_similarity_uses_stored_vector_and_filters_before_limit(store, sparse):
+    filters = Filters(genre_ids=[20], year_from=2020, year_to=2020, min_rating=8.0)
+    hits = store.search_similar(1, sparse=sparse, filters=filters, limit=1)
+    assert [hit.movie.movie_id for hit in hits] == [2]
+    assert hits[0].score == pytest.approx(6.0 if sparse else 0.8)
+    assert not store.search_similar(1, sparse=sparse, filters=Filters(year_from=2030), limit=2)

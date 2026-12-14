@@ -23,6 +23,10 @@ class SearchStore(Protocol):
 
     def search_dense(self, vector: DenseVector, *, filters: Filters, limit: int) -> list[SearchHit]: ...
 
+    def search_similar(self, movie_id: int, *, sparse: bool, filters: Filters, limit: int) -> list[SearchHit]:
+        """Use the named vector of an existing point in this index."""
+        ...
+
 
 @dataclass
 class IndexPoint:

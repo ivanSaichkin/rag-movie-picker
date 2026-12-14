@@ -96,7 +96,10 @@ class QdrantStore(SearchStore, MovieReader, IndexWriter):
             raise ValueError("Dense query vector must not be empty")
         return self._search(vector, "semantic", filters, limit)
 
-    def _search(self, query: DenseVector | models.SparseVector, name: str, filters: Filters, limit: int) -> list[SearchHit]:
+    def search_similar(self, movie_id: int, *, sparse: bool, filters: Filters, limit: int) -> list[SearchHit]:
+        return self._search(movie_id, "bm25" if sparse else "semantic", filters, limit)
+
+    def _search(self, query: int | DenseVector | models.SparseVector, name: str, filters: Filters, limit: int) -> list[SearchHit]:
         if limit < 1:
             raise ValueError("Search limit must be positive")
         if isinstance(query, models.SparseVector) and not query.indices:
