@@ -24,6 +24,9 @@ class SearchSettings(Settings, frozen=True):
     retrieval_weight: Weight = 1.0
     genre_weight: Weight = 0.35
     exclusion_weight: Weight = 0.2
+    quality_weight: Weight = 0.0
+    quality_prior_votes: PositiveInt = Field(default=100, strict=True)
+    popularity_weight: Weight = 0.0
     default_strategy: SearchStrategy = "hybrid"
     default_results: PositiveInt = 10
     max_results: PositiveInt = 50
