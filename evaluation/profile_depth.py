@@ -13,7 +13,8 @@ import grpc
 import psutil
 from movie_rag.main import QdrantClient, build_handler, load_config, rpc
 
-from depth_dev import OUT, POLICIES, RAG, SIZES, TRIALS, settings
+from ablation_dev import NAMES, variant
+from depth_dev import OUT, POLICIES, RAG, SIZES, TRIALS, cases, settings
 from profile_dev import SERVICES, mib, read_cases
 
 CONTAINERS = SERVICES[1:]
@@ -30,7 +31,7 @@ def containers(stop: Event, samples: list) -> None:
         samples.append((time.monotonic(), usage))
 
 
-def benchmark(trial: str, policy_name: str | None = None) -> None:
+def benchmark(trial: str, policy_name: str | None = None, *, ablation: bool = False) -> None:
     process = psutil.Process()
     if trial not in ("native", "idle"):
         process.cpu_affinity([process.cpu_affinity()[0]])
@@ -42,9 +43,11 @@ def benchmark(trial: str, policy_name: str | None = None) -> None:
     if config.llm.enabled or not config.transformer.local_only or config.qdrant.url != "http://127.0.0.1:6333":
         raise ValueError("Expected local-only baseline")
     base = config.search
-    if trial in TRIALS:
+    if ablation:
+        config = config.model_copy(update={"search": variant(trial)})
+    elif trial in TRIALS:
         config = config.model_copy(update={"search": settings(base, trial, "default")})
-    queries = read_cases()
+    queries = cases() if ablation else read_cases()
     with ExitStack() as stack:
         client = QdrantClient(url=config.qdrant.url, timeout=10)
         stack.callback(client.close)
@@ -116,7 +119,7 @@ def benchmark(trial: str, policy_name: str | None = None) -> None:
         for policy in policies if trial in TRIALS else ["default"]:
             if trial in TRIALS:
                 handler._recommender._settings = settings(base, trial, policy)
-            for size in SIZES if trial not in ("native", "idle") else [5]:
+            for size in [5] if ablation or trial in ("native", "idle") else SIZES:
                 rows = []
                 sequence = [q for q in queries[:12] for _ in range(2)] if trial == "idle" else queries * 2
                 for index, q in enumerate(sequence):
@@ -143,14 +146,19 @@ def benchmark(trial: str, policy_name: str | None = None) -> None:
         stop.set()
         monitor.result()
         for key, rows in output["runs"].items():
-            (OUT / f"cost36-{trial}-{key}.json").write_text(
-                json.dumps(dict(threads=output["threads"], cpu=output["cpu"], rows=rows)), encoding="utf8"
-            )
+            path = OUT / (f"cost37-{trial}.json" if ablation else f"cost36-{trial}-{key}.json")
+            data = dict(threads=output["threads"], cpu=output["cpu"], rows=rows)
+            if ablation:
+                data["search"] = config.search.model_dump()
+            path.write_text(json.dumps(data), encoding="utf8")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("trial", choices=["native", "idle", "baseline", *TRIALS])
+    parser.add_argument("trial", nargs="?", choices=["native", "idle", "baseline", *TRIALS])
+    parser.add_argument("--ablation", choices=NAMES)
     parser.add_argument("--policy", choices=POLICIES)
     args = parser.parse_args()
-    benchmark(args.trial, args.policy)
+    if bool(args.trial) == bool(args.ablation) or (args.policy and args.ablation):
+        parser.error("Choose either trial [--policy ...] or --ablation NAME")
+    benchmark(args.ablation or args.trial, args.policy, ablation=bool(args.ablation))

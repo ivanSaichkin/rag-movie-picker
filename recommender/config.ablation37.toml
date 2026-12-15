@@ -1,0 +1,53 @@
+# Утверждено в #37 для проверки #41. Trial06 no_preparation, 200/4/200.
+# Локальная конфигурация без генерации. Рабочий сервис её не использует.
+[index]
+enabled_vectors = ["bm25", "transformer"]
+state_dir = ".state-75k"
+dataset_path = ".state-75k/movies.csv"
+batch_size = 512
+
+[search]
+query_preparer = false
+genre_preferences = true
+exclusions = true
+movie_titles = true
+rerank = true
+retrieval_weight = 1.0
+genre_weight = 0.9500000000000001
+exclusion_weight = 0.75
+mood_weight = 0.1
+mood_standardize = true
+quality_weight = 0.8500000000000001
+quality_prior_votes = 100
+popularity_weight = 0.1
+default_strategy = "hybrid"
+default_results = 10
+max_results = 50
+candidate_multiplier = 4
+min_candidates = 200
+max_candidates = 200
+rrf_k = 60
+rrf_bm25_weight = 1.02
+rrf_e5_weight = 1.0
+generate_explanations = false
+
+[bm25]
+k1 = 1.5
+b = 0.75
+tokenizer = "snowball-ru-en-v1"
+
+[transformer]
+device = "cpu"
+batch_size = 16
+local_only = true
+
+[qdrant]
+url = "http://127.0.0.1:6333"
+collection = "movies_popular_75k_v1"
+# path = ".qdrant" # embedded Qdrant instead of the server
+
+[llm]
+enabled = false
+
+[server]
+address = "127.0.0.1:50052"
