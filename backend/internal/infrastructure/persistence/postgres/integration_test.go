@@ -72,7 +72,7 @@ func TestMigrationsApplyAndRollback(t *testing.T) {
 		t.Fatalf("version = %d dirty = %t, want %d and clean", version, dirty, latest)
 	}
 
-	for _, table := range []string{"users", "refresh_tokens", "search_history", "user_movies", "chats", "search_events"} {
+	for _, table := range []string{"users", "refresh_tokens", "search_history", "user_movies", "chats", "search_events", "movie_events"} {
 		if !tableExists(t, ctx, pool, table) {
 			t.Fatalf("table %q is missing after up", table)
 		}

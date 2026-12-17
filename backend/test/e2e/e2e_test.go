@@ -294,6 +294,14 @@ func TestBackendEndToEnd(t *testing.T) {
 		t.Fatalf("moving back must clear the rating: %+v", listed)
 	}
 
+	var movieEventCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM movie_events WHERE movie_id = 603`).Scan(&movieEventCount); err != nil {
+		t.Fatalf("read movie events: %v", err)
+	}
+	if movieEventCount != 3 {
+		t.Fatalf("movie events = %d, want 3", movieEventCount)
+	}
+
 	// Refresh rotation: the old cookie must be rejected, the current one works.
 	authURL, err := url.Parse(baseURL + "/api/v1/auth")
 	if err != nil {

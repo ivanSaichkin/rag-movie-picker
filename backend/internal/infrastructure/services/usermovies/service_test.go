@@ -3,14 +3,18 @@ package usermovies_test
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/models"
+	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/ports"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/rules"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/infrastructure/services/usermovies"
+	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/platform/requestid"
 )
 
 var testUserID = uuid.MustParse("11111111-1111-1111-1111-111111111111")
@@ -100,10 +104,37 @@ func sampleMovie() models.MovieCard {
 	}
 }
 
+func newService(repository *fakeRepository, rag *fakeRAG) *usermovies.Service {
+	return newServiceWithEvents(repository, rag, nil)
+}
+
+func newServiceWithEvents(repository *fakeRepository, rag *fakeRAG, events *fakeMovieEvents) *usermovies.Service {
+	var recorder ports.MovieEventRecorder
+	if events != nil {
+		recorder = events
+	}
+	return usermovies.NewService(repository, rag, recorder, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+}
+
+type fakeMovieEvents struct {
+	events []models.MovieEvent
+	err    error
+}
+
+func (f *fakeMovieEvents) Record(_ context.Context, event models.MovieEvent) error {
+	f.events = append(f.events, event)
+	return f.err
+}
+
+func movieContext(t *testing.T) context.Context {
+	t.Helper()
+	return requestid.WithID(context.Background(), "req-movie-1")
+}
+
 func TestSetFirstWriteTakesSnapshotFromRAG(t *testing.T) {
 	repository := &fakeRepository{findErr: rules.ErrNotFound}
 	rag := &fakeRAG{movie: sampleMovie()}
-	service := usermovies.NewService(repository, rag)
+	service := newService(repository, rag)
 
 	movie, err := service.Set(context.Background(), testUserID, 603, models.UserMovieUpdate{Status: models.UserMovieWantToWatch})
 	if err != nil {
@@ -134,7 +165,7 @@ func TestSetUpdateDoesNotCallRAG(t *testing.T) {
 	}
 	repository := &fakeRepository{found: existing}
 	rag := &fakeRAG{}
-	service := usermovies.NewService(repository, rag)
+	service := newService(repository, rag)
 
 	movie, err := service.Set(context.Background(), testUserID, 603, models.UserMovieUpdate{Status: models.UserMovieWantToWatch})
 	if err != nil {
@@ -158,7 +189,7 @@ func TestSetMovingToWatchedKeepsRating(t *testing.T) {
 		Status:  models.UserMovieWantToWatch,
 		Movie:   sampleMovie(),
 	}}
-	service := usermovies.NewService(repository, &fakeRAG{})
+	service := newService(repository, &fakeRAG{})
 
 	movie, err := service.Set(context.Background(), testUserID, 603, models.UserMovieUpdate{
 		Status: models.UserMovieWatched,
@@ -182,7 +213,7 @@ func TestSetValidatesInput(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			repository := &fakeRepository{}
 			rag := &fakeRAG{}
-			service := usermovies.NewService(repository, rag)
+			service := newService(repository, rag)
 
 			_, err := service.Set(context.Background(), testUserID, 603, update)
 			var validationErr *rules.ValidationError
@@ -199,7 +230,7 @@ func TestSetValidatesInput(t *testing.T) {
 func TestSetPropagatesFindFailure(t *testing.T) {
 	findErr := errors.New("database is down")
 	repository := &fakeRepository{findErr: findErr}
-	service := usermovies.NewService(repository, &fakeRAG{})
+	service := newService(repository, &fakeRAG{})
 
 	_, err := service.Set(context.Background(), testUserID, 603, models.UserMovieUpdate{Status: models.UserMovieWantToWatch})
 	if !errors.Is(err, findErr) {
@@ -210,7 +241,7 @@ func TestSetPropagatesFindFailure(t *testing.T) {
 func TestSetPropagatesRAGFailureOnFirstWrite(t *testing.T) {
 	ragErr := errors.New("rag is down")
 	repository := &fakeRepository{findErr: rules.ErrNotFound}
-	service := usermovies.NewService(repository, &fakeRAG{err: ragErr})
+	service := newService(repository, &fakeRAG{err: ragErr})
 
 	_, err := service.Set(context.Background(), testUserID, 603, models.UserMovieUpdate{Status: models.UserMovieWantToWatch})
 	if !errors.Is(err, ragErr) {
@@ -224,7 +255,7 @@ func TestSetPropagatesRAGFailureOnFirstWrite(t *testing.T) {
 func TestSetPropagatesSaveFailure(t *testing.T) {
 	saveErr := errors.New("database is down")
 	repository := &fakeRepository{findErr: rules.ErrNotFound, saveErr: saveErr}
-	service := usermovies.NewService(repository, &fakeRAG{movie: sampleMovie()})
+	service := newService(repository, &fakeRAG{movie: sampleMovie()})
 
 	_, err := service.Set(context.Background(), testUserID, 603, models.UserMovieUpdate{Status: models.UserMovieWantToWatch})
 	if !errors.Is(err, saveErr) {
@@ -234,7 +265,7 @@ func TestSetPropagatesSaveFailure(t *testing.T) {
 
 func TestDeleteReportsMissingRecord(t *testing.T) {
 	repository := &fakeRepository{deleted: false}
-	service := usermovies.NewService(repository, &fakeRAG{})
+	service := newService(repository, &fakeRAG{})
 
 	err := service.Delete(context.Background(), testUserID, 603)
 	if !errors.Is(err, rules.ErrNotFound) {
@@ -252,7 +283,7 @@ func TestListComputesOffset(t *testing.T) {
 		items: []models.UserMovie{{MovieID: 603, Status: models.UserMovieWatched}},
 		total: 21,
 	}
-	service := usermovies.NewService(repository, &fakeRAG{})
+	service := newService(repository, &fakeRAG{})
 
 	page, err := service.List(context.Background(), testUserID, models.UserMovieWatched, 3, 10)
 	if err != nil {
@@ -263,5 +294,100 @@ func TestListComputesOffset(t *testing.T) {
 	}
 	if page.Page != 3 || page.PageSize != 10 || page.Total != 21 || len(page.Items) != 1 {
 		t.Fatalf("page = %+v", page)
+	}
+}
+
+func TestSetRecordsMovieEvent(t *testing.T) {
+	events := &fakeMovieEvents{}
+	service := newServiceWithEvents(&fakeRepository{findErr: rules.ErrNotFound}, &fakeRAG{movie: sampleMovie()}, events)
+
+	if _, err := service.Set(movieContext(t), testUserID, 603, models.UserMovieUpdate{Status: models.UserMovieWantToWatch}); err != nil {
+		t.Fatalf("Set() error = %v", err)
+	}
+	if len(events.events) != 1 {
+		t.Fatalf("events = %d, want 1", len(events.events))
+	}
+	event := events.events[0]
+	if event.RequestID != "req-movie-1" || event.UserID != testUserID || event.MovieID != 603 || event.MovieTitle != "The Matrix" {
+		t.Fatalf("event identity = %+v", event)
+	}
+	if event.Operation != models.MovieEventOperationSet || event.StatusBefore != nil || event.StatusAfter == nil || *event.StatusAfter != models.UserMovieWantToWatch {
+		t.Fatalf("event transition = %+v", event)
+	}
+	if event.LikedBefore != nil || event.LikedAfter != nil {
+		t.Fatalf("event likes = %+v", event)
+	}
+}
+
+func TestSetRecordsLikeTransition(t *testing.T) {
+	events := &fakeMovieEvents{}
+	existing := models.UserMovie{
+		UserID: testUserID, MovieID: 603, Status: models.UserMovieWatched, Movie: sampleMovie(),
+	}
+	service := newServiceWithEvents(&fakeRepository{found: existing}, &fakeRAG{}, events)
+
+	if _, err := service.Set(movieContext(t), testUserID, 603, models.UserMovieUpdate{
+		Status: models.UserMovieWatched, Liked: boolPointer(true),
+	}); err != nil {
+		t.Fatalf("Set() error = %v", err)
+	}
+	if len(events.events) != 1 {
+		t.Fatalf("events = %d, want 1", len(events.events))
+	}
+	event := events.events[0]
+	if event.StatusBefore == nil || *event.StatusBefore != models.UserMovieWatched || event.StatusAfter == nil || *event.StatusAfter != models.UserMovieWatched {
+		t.Fatalf("event status = %+v", event)
+	}
+	if event.LikedBefore != nil || event.LikedAfter == nil || !*event.LikedAfter {
+		t.Fatalf("event liked = %+v", event)
+	}
+}
+
+func TestSetNoOpDoesNotRecordMovieEvent(t *testing.T) {
+	events := &fakeMovieEvents{}
+	existing := models.UserMovie{
+		UserID: testUserID, MovieID: 603, Status: models.UserMovieWatched, Liked: boolPointer(true), Movie: sampleMovie(),
+	}
+	service := newServiceWithEvents(&fakeRepository{found: existing}, &fakeRAG{}, events)
+
+	if _, err := service.Set(movieContext(t), testUserID, 603, models.UserMovieUpdate{
+		Status: models.UserMovieWatched, Liked: boolPointer(true),
+	}); err != nil {
+		t.Fatalf("Set() error = %v", err)
+	}
+	if len(events.events) != 0 {
+		t.Fatalf("no-op must not create events: %+v", events.events)
+	}
+}
+
+func TestDeleteRecordsMovieEvent(t *testing.T) {
+	events := &fakeMovieEvents{}
+	existing := models.UserMovie{
+		UserID: testUserID, MovieID: 603, Status: models.UserMovieWantToWatch, Movie: sampleMovie(),
+	}
+	repository := &fakeRepository{found: existing, deleted: true}
+	service := newServiceWithEvents(repository, &fakeRAG{}, events)
+
+	if err := service.Delete(movieContext(t), testUserID, 603); err != nil {
+		t.Fatalf("Delete() error = %v", err)
+	}
+	if len(events.events) != 1 {
+		t.Fatalf("events = %d, want 1", len(events.events))
+	}
+	event := events.events[0]
+	if event.Operation != models.MovieEventOperationDelete || event.StatusBefore == nil || *event.StatusBefore != models.UserMovieWantToWatch || event.StatusAfter != nil {
+		t.Fatalf("delete event = %+v", event)
+	}
+}
+
+func TestSetSurvivesMovieEventFailure(t *testing.T) {
+	events := &fakeMovieEvents{err: errors.New("analytics unavailable")}
+	service := newServiceWithEvents(&fakeRepository{findErr: rules.ErrNotFound}, &fakeRAG{movie: sampleMovie()}, events)
+
+	if _, err := service.Set(movieContext(t), testUserID, 603, models.UserMovieUpdate{Status: models.UserMovieWantToWatch}); err != nil {
+		t.Fatalf("Set() must not depend on analytics: %v", err)
+	}
+	if len(events.events) != 1 {
+		t.Fatalf("analytics attempt = %d, want 1", len(events.events))
 	}
 }
