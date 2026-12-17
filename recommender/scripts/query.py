@@ -14,8 +14,9 @@ def main() -> None:
     parser.add_argument("--strategy", choices=["bm25", "transformer", "hybrid"])
     parser.add_argument("--candidate-limit", type=int, help="N candidates before final selection; must be >= limit")
     parser.add_argument("--generate-explanations", action=argparse.BooleanOptionalAction, default=None)
+    parser.add_argument("--disable-llm", action="store_true", help="Skip external ranking")
     args = parser.parse_args()
-    request = rag_pb2.RecommendRequest(query=args.query, limit=args.limit)
+    request = rag_pb2.RecommendRequest(query=args.query, limit=args.limit, disable_llm=args.disable_llm)
     if args.candidate_limit is not None:
         request.candidate_limit = args.candidate_limit
     if args.strategy is not None:

@@ -12,6 +12,7 @@ dependencies = [
   "pydantic>=2.12,<3",
   "python-dotenv>=1.2,<2",
   "filelock>=3.20,<4",
+  "snowballstemmer>=3,<4",
 ]
 
 [project.optional-dependencies]
@@ -21,7 +22,7 @@ embeddings = ["sentence-transformers>=5.7,<6"]
 dev = ["pytest>=9,<10", "ruff>=0.15,<1", "grpcio-tools>=1.84,<1.85"]
 
 [project.scripts]
-movie-rag = "movie_rag.cli:main"
+movie-rag = "movie_rag.main:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -40,4 +41,5 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 markers = ["integration: in-process Qdrant and real gRPC transport", "model: optional locally cached transformer model"]
