@@ -73,6 +73,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.Redis.Address != "" || cfg.Redis.Database != 0 || cfg.Redis.Timeout != time.Second {
 		t.Fatalf("Redis defaults = %+v", cfg.Redis)
 	}
+	if cfg.AnalyticsRetention != 90*24*time.Hour {
+		t.Fatalf("AnalyticsRetention = %v, want 90d", cfg.AnalyticsRetention)
+	}
 }
 
 func TestLoadRequiresDatabaseURL(t *testing.T) {
@@ -465,5 +468,23 @@ func TestLoadMetricsAddress(t *testing.T) {
 	t.Setenv("METRICS_ADDR", "not-an-address")
 	if _, err := config.Load(); err == nil {
 		t.Fatal("Load() with an invalid METRICS_ADDR must fail")
+	}
+}
+
+func TestLoadAnalyticsRetention(t *testing.T) {
+	setRequired(t)
+
+	t.Setenv("ANALYTICS_RETENTION_DAYS", "30")
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.AnalyticsRetention != 30*24*time.Hour {
+		t.Fatalf("AnalyticsRetention = %v, want 30d", cfg.AnalyticsRetention)
+	}
+
+	t.Setenv("ANALYTICS_RETENTION_DAYS", "0")
+	if _, err := config.Load(); err == nil {
+		t.Fatal("Load() with zero retention must fail")
 	}
 }

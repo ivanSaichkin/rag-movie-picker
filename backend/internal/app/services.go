@@ -33,6 +33,7 @@ type services struct {
 	userMovieService      ports.UserMovieService
 	tokenIssuer           ports.AccessTokenIssuer
 	cleaner               *cleanup.RefreshTokenCleaner
+	searchEventCleaner    *cleanup.SearchEventCleaner
 }
 
 // newServices builds the repositories and services over the opened resources.
@@ -67,16 +68,18 @@ func newServices(infra *infrastructure, cfg config.Config, logger *slog.Logger, 
 	catalogService := catalog.NewService(ragClient, infra.cache, logger)
 	historyRepository := postgres.NewHistoryRepository(infra.pool)
 	userMovieRepository := postgres.NewUserMovieRepository(infra.pool)
+	searchEventRepository := postgres.NewSearchEventRepository(infra.pool)
 
 	return &services{
 		readinessCheck:        readinessCheck,
 		authenticationService: authenticationService,
 		catalogService:        catalogService,
-		recommendationService: recommendation.NewService(catalogService, ragClient, historyRepository, logger),
+		recommendationService: recommendation.NewService(catalogService, ragClient, historyRepository, searchEventRepository, logger),
 		chatRepository:        historyRepository,
 		historyService:        history.NewService(historyRepository),
 		userMovieService:      usermovies.NewService(userMovieRepository, ragClient),
 		tokenIssuer:           tokenIssuer,
 		cleaner:               cleanup.NewRefreshTokenCleaner(refreshTokens, logger),
+		searchEventCleaner:    cleanup.NewSearchEventCleaner(searchEventRepository, logger, cfg.AnalyticsRetention),
 	}, nil
 }
