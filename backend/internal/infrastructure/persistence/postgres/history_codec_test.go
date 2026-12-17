@@ -54,10 +54,12 @@ func TestStoredResponseRoundTrip(t *testing.T) {
 	year := int32(1999)
 	rating := 8.2
 	reason := "подходит под запрос"
+	explanation := "Общий совет"
 
 	response := models.Recommendation{
 		Mode:         "generated",
 		StrategyUsed: "hybrid",
+		Explanation:  &explanation,
 		Items: []models.RecommendedMovie{{
 			Movie: models.MovieCard{
 				MovieID:   603,
@@ -90,6 +92,9 @@ func TestStoredResponseRoundTrip(t *testing.T) {
 	}
 	if len(decoded.Items) != 1 || decoded.Items[0].Movie.MovieID != 603 {
 		t.Fatalf("items = %+v", decoded.Items)
+	}
+	if decoded.Explanation == nil || *decoded.Explanation != explanation {
+		t.Fatalf("explanation = %v", decoded.Explanation)
 	}
 	if decoded.Items[0].Reason == nil || *decoded.Items[0].Reason != reason {
 		t.Fatalf("reason = %v", decoded.Items[0].Reason)

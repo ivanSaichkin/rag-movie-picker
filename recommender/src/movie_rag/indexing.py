@@ -1,125 +1,147 @@
 import hashlib
 import json
+import logging
+from dataclasses import asdict
 from pathlib import Path
-from typing import Literal
 
-from pydantic import ValidationError, model_validator
+from filelock import FileLock
 
-from movie_rag.config import AppConfig
-from movie_rag.embeddings import BM25Encoder, BM25State, HybridEmbedder
-from movie_rag.models import Catalog, IndexSchema, Model, ServiceError
-from movie_rag.ports import DenseEmbeddingModel, IndexStore
-from movie_rag.preprocessing import MovieFormatter, load_movies
-
-
-class Manifest(Model):
-    version: Literal[2] = 2
-    status: Literal["building", "ready"]
-    index_id: str
-    csv_sha256: str
-    config: dict
-    vector_schema: IndexSchema
-    max_length: int | None = None
-    bm25: BM25State | None = None
-    catalog: Catalog
-    truncated_documents: int = 0
-
-    @model_validator(mode="after")
-    def consistent_vectors(self) -> "Manifest":
-        if ("bm25" in self.vector_schema.enabled_vectors) != (self.bm25 is not None):
-            raise ValueError("BM25 statistics do not match the schema")
-        if self.bm25 and self.catalog.movie_count != self.bm25.n:
-            raise ValueError("Corpus count mismatch")
-        if ("transformer" in self.vector_schema.enabled_vectors) != (self.max_length is not None):
-            raise ValueError("Transformer metadata do not match the schema")
-        return self
-
-    def fingerprint(self) -> str:
-        data = self.model_dump(exclude={"index_id", "status", "truncated_documents"})
-        # Runtime candidate limits do not change indexed content or invalidate existing v2 manifests.
-        data["catalog"].pop("max_candidates", None)
-        return hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+from movie_rag.adapters.dataset import Document, load_documents
+from movie_rag.adapters.storage import IndexPoint, IndexWriter
+from movie_rag.config import ServiceSettings
+from movie_rag.encoders.base import DenseVector, TextEncoder
+from movie_rag.encoders.bm25 import BM25Encoder, BM25State
+from movie_rag.encoders.bm25_tokenizer import BM25Tokenizer
+from movie_rag.encoders.e5 import E5Encoder
 
 
-def save_manifest(path: Path, manifest: Manifest) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+def fingerprint(manifest: dict) -> str:
+    content = {key: value for key, value in manifest.items() if key not in {"index_id", "status", "truncated_documents"}}
+    content["catalog"] = {key: value for key, value in manifest["catalog"].items() if key != "max_candidates"}
+    return hashlib.sha256(json.dumps(content, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def read_manifest(path: Path) -> dict:
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if manifest["version"] != 2 or manifest["status"] != "ready":
+        raise ValueError("Expected a ready v2 index manifest")
+    if fingerprint(manifest) != manifest["index_id"]:
+        raise ValueError("Index manifest fingerprint mismatch")
+    return manifest
+
+
+def verify_index(store: IndexWriter, manifest: dict) -> None:
+    schema = manifest["vector_schema"]
+    store.verify(
+        sparse="bm25" in schema["enabled_vectors"],
+        dimension=schema["dimension"],
+        count=manifest["catalog"]["movie_count"],
+        index_id=manifest["index_id"],
+    )
+
+
+def _catalog(documents: list[Document]) -> dict:
+    genres = {genre.id: genre.name for doc in documents for genre in doc.movie.genres}
+    years = [doc.movie.year for doc in documents if doc.movie.year is not None]
+    return {
+        "movie_count": len(documents),
+        "genres": [{"id": key, "name": genres[key]} for key in sorted(genres)],
+        "year_from": min(years, default=None),
+        "year_to": max(years, default=None),
+    }
+
+
+def _write_json(path: Path, data: dict) -> None:
     temporary = path.with_suffix(".tmp")
-    temporary.write_text(manifest.model_dump_json(indent=2), encoding="utf-8")
+    temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     temporary.replace(path)
 
 
-def load_manifest(path: Path, settings: AppConfig) -> Manifest:
-    try:
-        manifest = Manifest.model_validate_json(path.read_text(encoding="utf-8"))
-        if (
-            manifest.status != "ready"
-            or manifest.config != settings.index_config()
-            or manifest.fingerprint() != manifest.index_id
-        ):
-            raise ValueError("Incompatible manifest")
-        if sorted(manifest.vector_schema.enabled_vectors) != sorted(settings.index.enabled_vectors):
-            raise ValueError("Vector configuration mismatch")
-        return manifest
-    except (OSError, ValueError, ValidationError) as exc:
-        raise ServiceError("UNAVAILABLE", "Missing or incompatible ready index; run import first") from exc
+def import_index(settings: ServiceSettings, store: IndexWriter, dense: TextEncoder[DenseVector] | None) -> None:
+    index = settings.index
+    if ("transformer" in index.enabled_vectors) != (dense is not None):
+        raise ValueError("Dense encoder and enabled vectors disagree")
+    index.state_dir.mkdir(parents=True, exist_ok=True)
+    with FileLock(index.state_dir / "import.lock", timeout=0):
+        _import_locked(settings, store, dense)
 
 
-class IndexReadiness:
-    def __init__(self, store: IndexStore, manifest: Manifest) -> None:
-        self.store, self.manifest = store, manifest
-
-    def check(self) -> None:
-        self.store.verify(self.manifest.vector_schema, self.manifest.catalog.movie_count, self.manifest.index_id)
-
-
-def import_index(settings: AppConfig, store: IndexStore, dense: DenseEmbeddingModel | None = None) -> Manifest:
-    needs_dense = "transformer" in settings.index.enabled_vectors
-    if needs_dense != (dense is not None):
-        raise ValueError("Transformer dependency must match enabled_vectors")
-    path = settings.index.state_dir / "manifest.json"
-    checksum = hashlib.sha256(settings.index.dataset_path.read_bytes()).hexdigest()
+def _import_locked(settings: ServiceSettings, store: IndexWriter, dense: TextEncoder[DenseVector] | None) -> None:
+    index = settings.index
+    path = index.state_dir / "manifest.json"
+    checkpoint = index.state_dir / "progress.json"
+    with index.dataset_path.open("rb") as stream:
+        checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+    config = settings.index_config()
     if path.exists():
-        previous = load_manifest(path, settings)
-        if previous.csv_sha256 != checksum:
-            raise ValueError("Dataset changed; use a new qdrant.collection and index.state_dir")
-        IndexReadiness(store, previous).check()
-        return previous
-    movies = load_movies(settings.index.dataset_path)
-    formatter = MovieFormatter()
-    texts = [formatter.format(movie) for movie in movies]
+        manifest = read_manifest(path)
+        if manifest["config"] != config or manifest.get("dataset_sha256") != checksum:
+            raise ValueError("Existing index uses a different configuration or dataset. Choose a new state_dir and collection.")
+        verify_index(store, manifest)
+        logging.info("Index already up to date")
+        return
+
+    documents = load_documents(index.dataset_path)
+    manifest, sparse = _prepare_manifest(settings, documents, checksum)
+    start = _resume_offset(store, checkpoint, manifest)
+    index_id = manifest["index_id"]
+    for offset in range(start, len(documents), index.batch_size):
+        batch = documents[offset : offset + index.batch_size]
+        points = _encode_batch(batch, sparse, dense)
+        store.upsert(points, index_id)
+        written = offset + len(batch)
+        _write_json(checkpoint, {"index_id": index_id, "offset": written})
+        logging.info("Indexed %d/%d movies", written, len(documents))
+
+    manifest["status"] = "ready"
+    verify_index(store, manifest)
+    _write_json(path, manifest)
+    checkpoint.unlink()
+
+
+def _prepare_manifest(settings: ServiceSettings, documents: list[Document], checksum: str) -> tuple[dict, BM25Encoder | None]:
+    dimension = E5Encoder.DIMENSION if "transformer" in settings.index.enabled_vectors else None
+    config = settings.index_config()
+    manifest = {
+        "version": 2,
+        "config": config,
+        "dataset_sha256": checksum,
+        "catalog": _catalog(documents),
+        "vector_schema": {"enabled_vectors": config["vectors"], "dimension": dimension},
+    }
     sparse = None
     if "bm25" in settings.index.enabled_vectors:
-        sparse = BM25Encoder(settings.bm25.k1, settings.bm25.b)
-        sparse.fit(texts)
-    genres = {genre.id: genre for movie in movies for genre in movie.genres}
-    years = [movie.year for movie in movies if movie.year is not None]
-    manifest = Manifest(
-        status="building",
-        index_id="",
-        csv_sha256=checksum,
-        config=settings.index_config(),
-        vector_schema=IndexSchema(
-            enabled_vectors=sorted(settings.index.enabled_vectors), dimension=dense.dimension if dense else None
-        ),
-        max_length=dense.max_length if dense else None,
-        bm25=sparse.state if sparse else None,
-        catalog=Catalog(
-            genres=[genres[i] for i in sorted(genres)],
-            movie_count=len(movies),
-            year_from=min(years) if years else None,
-            year_to=max(years) if years else None,
-        ),
-    )
-    manifest.index_id = manifest.fingerprint()
-    store.create(manifest.vector_schema)
-    save_manifest(path, manifest)
-    encoder = HybridEmbedder(sparse, dense) if sparse and dense else sparse or dense
-    for offset in range(0, len(movies), settings.index.batch_size):
-        batch = movies[offset : offset + settings.index.batch_size]
-        vectors = encoder.encode_documents(texts[offset : offset + len(batch)])
-        store.upsert(batch, vectors, manifest.index_id)
-    store.verify(manifest.vector_schema, len(movies), manifest.index_id)
-    manifest.truncated_documents = dense.truncated_documents if dense else 0
-    manifest.status = "ready"
-    save_manifest(path, manifest)
-    return manifest
+        tokenizer = BM25Tokenizer()
+        state = BM25State.fit(tokenizer, [doc.text for doc in documents], k1=settings.bm25.k1, b=settings.bm25.b)
+        manifest["bm25"] = asdict(state)
+        sparse = BM25Encoder(tokenizer, state)
+
+    manifest["index_id"] = fingerprint(manifest)
+    return manifest, sparse
+
+
+def _resume_offset(store: IndexWriter, checkpoint: Path, manifest: dict) -> int:
+    index_id = manifest["index_id"]
+    schema = manifest["vector_schema"]
+    start = 0
+    if store.exists():
+        if not checkpoint.exists():
+            raise ValueError("Refusing to overwrite an unrelated collection")
+        progress = json.loads(checkpoint.read_text(encoding="utf-8"))
+        if progress["index_id"] != index_id:
+            raise ValueError("Unfinished import belongs to a different dataset or configuration")
+        start = progress["offset"]
+        if not 0 <= start <= manifest["catalog"]["movie_count"]:
+            raise ValueError("Invalid import offset")
+    else:
+        _write_json(checkpoint, {"index_id": index_id, "offset": 0})
+        store.create(sparse="bm25" in schema["enabled_vectors"], dimension=schema["dimension"])
+
+    return start
+
+
+def _encode_batch(batch: list[Document], sparse: BM25Encoder | None, dense: TextEncoder[DenseVector] | None) -> list[IndexPoint]:
+    texts = [doc.text for doc in batch]
+    lexical = sparse.encode_documents(texts) if sparse else [None] * len(batch)
+    semantic = dense.encode_documents(texts) if dense else [None] * len(batch)
+    return [IndexPoint(doc.movie, bm, vector) for doc, bm, vector in zip(batch, lexical, semantic, strict=True)]

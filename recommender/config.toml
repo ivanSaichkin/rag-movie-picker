@@ -1,10 +1,23 @@
 [index]
 enabled_vectors = ["bm25", "transformer"]
-state_dir = ".state"
-dataset_path = "../../data/raw/TMDB 5000 Movie Dataset/tmdb_5000_movies.csv"
-batch_size = 16
+state_dir = ".state-75k"
+dataset_path = ".state-75k/movies.csv"
+batch_size = 512
 
 [search]
+query_preparer = false
+genre_preferences = false
+exclusions = false
+movie_titles = false
+rerank = false
+retrieval_weight = 1.0
+genre_weight = 0.35
+exclusion_weight = 0.2
+mood_weight = 0.0
+mood_standardize = true
+quality_weight = 0.0
+quality_prior_votes = 100
+popularity_weight = 0.0
 default_strategy = "hybrid"
 default_results = 10
 max_results = 50
@@ -12,29 +25,31 @@ candidate_multiplier = 3
 min_candidates = 30
 max_candidates = 1000
 rrf_k = 60
+rrf_bm25_weight = 1.0
+rrf_e5_weight = 1.0
 generate_explanations = true
 
 [bm25]
 k1 = 1.5
 b = 0.75
-query_preparation = "llm" # "none": search English text without LLM translation
+tokenizer = "snowball-ru-en-v1"
 
 [transformer]
-model = "intfloat/multilingual-e5-small"
-revision = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
 device = "cpu"
 batch_size = 16
 local_only = false
 
 [qdrant]
 url = "http://127.0.0.1:6333"
-collection = "movies_v1"
+collection = "movies_popular_75k_v1"
 # path = ".qdrant" # embedded Qdrant instead of the server
 
 [llm]
 enabled = true
 base_url = "https://openrouter.ai/api/v1"
-model = "google/gemma-4-26b-a4b-it:free"
+model = "deepseek/deepseek-v4-flash-0731"
+reasoning_enabled = false
+structured_outputs = true
 api_key_env = "LLM_API_KEY"
 timeout_seconds = 20
 max_output_tokens = 4096

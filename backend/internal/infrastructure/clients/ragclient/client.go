@@ -188,6 +188,7 @@ func recommendationFromProto(response *ragv1.RecommendResponse) models.Recommend
 	return models.Recommendation{
 		Mode:         response.GetMode(),
 		StrategyUsed: response.GetStrategyUsed(),
+		Explanation:  optionalString(response.Explanation),
 		Items:        items,
 		Warnings:     warnings,
 	}

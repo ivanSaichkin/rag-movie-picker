@@ -67,10 +67,12 @@ func sampleRecommendationResult() models.RecommendationResult {
 	year := int32(1999)
 	rating := 8.2
 	reason := "подходит под запрос"
+	explanation := "Общее пояснение к подборке"
 	return models.RecommendationResult{
 		HistoryID: &historyID,
 		Response: models.Recommendation{
 			Mode:         "generated",
+			Explanation:  &explanation,
 			StrategyUsed: "hybrid",
 			Items: []models.RecommendedMovie{{
 				Movie: models.MovieCard{
@@ -106,6 +108,9 @@ func TestRecommendationReturnsResult(t *testing.T) {
 	}
 	if len(response.Items) != 1 || response.Items[0].MovieID != 603 {
 		t.Fatalf("items = %+v", response.Items)
+	}
+	if response.Explanation == nil || *response.Explanation != "Общее пояснение к подборке" {
+		t.Fatalf("explanation = %v", response.Explanation)
 	}
 	if response.Items[0].Reason == nil || *response.Items[0].Reason == "" {
 		t.Fatalf("reason = %v", response.Items[0].Reason)

@@ -42,6 +42,8 @@ message RecommendResponse {
   string strategy_used = 2;
   repeated Recommendation items = 3;
   repeated Warning warnings = 4;
+  // A single explanation for the entire selection.
+  optional string explanation = 5;
 }
 message GetMovieRequest { int64 movie_id = 1; }
 message GetCatalogRequest {}

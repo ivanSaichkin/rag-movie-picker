@@ -54,6 +54,7 @@ type RecommendationItem struct {
 type StoredRecommendation struct {
 	Mode         string               `json:"mode"`
 	StrategyUsed string               `json:"strategy_used"`
+	Explanation  *string              `json:"explanation,omitempty"`
 	Items        []RecommendationItem `json:"items"`
 	Warnings     []WarningResponse    `json:"warnings"`
 }
@@ -92,6 +93,7 @@ func newStoredRecommendation(response models.Recommendation) StoredRecommendatio
 	return StoredRecommendation{
 		Mode:         response.Mode,
 		StrategyUsed: response.StrategyUsed,
+		Explanation:  response.Explanation,
 		Items:        items,
 		Warnings:     warnings,
 	}

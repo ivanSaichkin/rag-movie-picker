@@ -1,119 +1,143 @@
 import tomllib
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, PositiveInt, field_validator, model_validator
 
-from movie_rag.models import Model, Strategy, VectorKind, available_strategies
-
-
-class IndexConfig(Model):
-    enabled_vectors: list[VectorKind] = Field(default_factory=lambda: ["bm25", "transformer"], min_length=1)
-    state_dir: Path = Path(".state")
-    dataset_path: Path = Path("../../data/raw/TMDB 5000 Movie Dataset/tmdb_5000_movies.csv")
-    batch_size: int = Field(default=16, ge=1, le=256)
-
-    @model_validator(mode="after")
-    def unique_vectors(self) -> "IndexConfig":
-        if len(set(self.enabled_vectors)) != len(self.enabled_vectors):
-            raise ValueError("enabled_vectors must be unique")
-        return self
+from movie_rag.encoders.e5 import E5Encoder
+from movie_rag.models import SearchStrategy
 
 
-class SearchConfig(Model):
-    default_strategy: Strategy = "hybrid"
-    default_results: int = Field(default=10, ge=1)
-    max_results: int = Field(default=50, ge=1, le=1000)
-    candidate_multiplier: int = Field(default=3, ge=1)
-    min_candidates: int = Field(default=30, ge=1)
-    max_candidates: int = Field(default=1000, ge=1, le=1000)
-    rrf_k: int = Field(default=60, gt=0)
+class Settings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+Weight = Annotated[float, Field(strict=True, ge=0, allow_inf_nan=False)]
+
+
+class SearchSettings(Settings, frozen=True):
+    query_preparer: bool = Field(default=False, strict=True)
+    genre_preferences: bool = Field(default=False, strict=True)
+    exclusions: bool = Field(default=False, strict=True)
+    movie_titles: bool = Field(default=False, strict=True)
+    rerank: bool = Field(default=False, strict=True)
+    retrieval_weight: Weight = 1.0
+    genre_weight: Weight = 0.35
+    exclusion_weight: Weight = 0.2
+    mood_weight: Weight = 0.0
+    mood_standardize: bool = Field(default=True, strict=True)
+    quality_weight: Weight = 0.0
+    quality_prior_votes: PositiveInt = Field(default=100, strict=True)
+    popularity_weight: Weight = 0.0
+    default_strategy: SearchStrategy = "hybrid"
+    default_results: PositiveInt = 10
+    max_results: PositiveInt = 50
+    candidate_multiplier: PositiveInt = 3
+    min_candidates: PositiveInt = 30
+    max_candidates: PositiveInt = 1000
     generate_explanations: bool = True
+    rrf_k: PositiveInt = Field(default=60, strict=True)
+    rrf_bm25_weight: float = Field(default=1.0, strict=True, gt=0, allow_inf_nan=False)
+    rrf_e5_weight: float = Field(default=1.0, strict=True, gt=0, allow_inf_nan=False)
 
     @model_validator(mode="after")
-    def valid_limits(self) -> "SearchConfig":
-        if self.default_results > self.max_results:
-            raise ValueError("default_results exceeds max_results")
-        if max(self.max_results, self.min_candidates) > self.max_candidates:
-            raise ValueError("max_candidates must cover max_results and min_candidates")
+    def validate_limits(self) -> Self:
+        if not self.default_results <= self.max_results <= self.max_candidates:
+            raise ValueError("Expected default_results <= max_results <= max_candidates")
+        if self.min_candidates > self.max_candidates:
+            raise ValueError("min_candidates exceeds max_candidates")
         return self
 
 
-class BM25Config(Model):
-    k1: float = Field(default=1.5, gt=0)
+class IndexSettings(Settings):
+    state_dir: Path = Path("data/index_bm25")
+    dataset_path: Path = Path("movies.csv")
+    batch_size: PositiveInt = 128
+    enabled_vectors: set[Literal["bm25", "transformer"]]
+
+    @field_validator("enabled_vectors", mode="before")
+    @classmethod
+    def validate_vectors(cls, vectors: list[str]) -> list[str]:
+        if not isinstance(vectors, (list, set, tuple)) or not vectors or len(set(vectors)) != len(vectors):
+            raise ValueError("Expected distinct index vectors")
+        return vectors
+
+
+class BM25Settings(Settings):
+    k1: PositiveFloat = 1.5
     b: float = Field(default=0.75, ge=0, le=1)
-    query_preparation: Literal["llm", "none"] = "llm"
+    tokenizer: Literal["snowball-ru-en-v1"] = "snowball-ru-en-v1"
 
 
-class TransformerConfig(Model):
-    model: str = "intfloat/multilingual-e5-small"
-    revision: str = Field(default="614241f622f53c4eeff9890bdc4f31cfecc418b3", pattern=r"^[0-9a-f]{40}$")
+class QdrantSettings(Settings):
+    collection: str = Field(default="movies", min_length=1)
+    url: str | None = None
+    path: Path | None = None
+
+
+class TransformerSettings(Settings):
     device: str = "cpu"
-    batch_size: int = Field(default=16, ge=1, le=256)
+    batch_size: PositiveInt = 16
     local_only: bool = False
 
 
-class QdrantConfig(Model):
-    url: str = "http://127.0.0.1:6333"
-    path: Path | None = None
-    collection: str = "movies_v1"
+class ServerSettings(Settings):
+    address: str = "127.0.0.1:50051"
+    workers: PositiveInt = 4
+    request_timeout_seconds: PositiveFloat = 60
 
 
-class LLMConfig(Model):
-    enabled: bool = True
+class LLMSettings(Settings):
+    enabled: bool = False
     base_url: str = "https://openrouter.ai/api/v1"
     model: str = ""
+    reasoning_enabled: bool | None = None
+    structured_outputs: bool = True
+    titles_only: bool = Field(default=False, strict=True)
     api_key_env: str = "LLM_API_KEY"
-    timeout_seconds: float = Field(default=20, gt=0)
-    max_output_tokens: int = Field(default=4096, ge=1)
-    context_bytes: int = Field(default=24000, ge=1024)
+    timeout_seconds: PositiveFloat = 20
+    max_output_tokens: PositiveInt = 4096
+    context_bytes: PositiveInt = 24000
 
 
-class ServerConfig(Model):
-    address: str = "127.0.0.1:50051"
-    workers: int = Field(default=4, ge=1, le=32)
-    request_timeout_seconds: float = Field(default=60, gt=0, le=300)
-
-
-class AppConfig(Model):
-    index: IndexConfig = Field(default_factory=IndexConfig)
-    search: SearchConfig = Field(default_factory=SearchConfig)
-    bm25: BM25Config = Field(default_factory=BM25Config)
-    transformer: TransformerConfig = Field(default_factory=TransformerConfig)
-    qdrant: QdrantConfig = Field(default_factory=QdrantConfig)
-    llm: LLMConfig = Field(default_factory=LLMConfig)
-    server: ServerConfig = Field(default_factory=ServerConfig)
+class ServiceSettings(Settings):
+    llm: LLMSettings = LLMSettings()
+    index: IndexSettings
+    qdrant: QdrantSettings = QdrantSettings(url="http://127.0.0.1:6333")
+    bm25: BM25Settings = BM25Settings()
+    search: SearchSettings = SearchSettings()
+    transformer: TransformerSettings = TransformerSettings()
+    server: ServerSettings = ServerSettings()
 
     @property
-    def available_strategies(self) -> list[Strategy]:
-        return available_strategies(self.index.enabled_vectors)
+    def available_strategies(self) -> list[str]:
+        vectors = sorted(self.index.enabled_vectors)
+        return vectors + ["hybrid"] if len(vectors) == 2 else vectors
 
     @model_validator(mode="after")
-    def supported_default_strategy(self) -> "AppConfig":
+    def validate_service(self) -> Self:
         if self.search.default_strategy not in self.available_strategies:
-            raise ValueError("default_strategy requires vectors not enabled in the index")
+            raise ValueError("Default strategy unavailable for this index")
+        if self.qdrant.url and self.qdrant.path:
+            raise ValueError("Choose either Qdrant URL or path")
         return self
 
     def index_config(self) -> dict:
-        config = {"collection": self.qdrant.collection, "vectors": sorted(self.index.enabled_vectors), "format": "movie-text-v1"}
-        if "bm25" in self.index.enabled_vectors:
-            config["bm25"] = {"k1": self.bm25.k1, "b": self.bm25.b, "tokenizer": "ascii-lower-v1"}
-        if "transformer" in self.index.enabled_vectors:
-            config["transformer"] = {
-                "model": self.transformer.model,
-                "revision": self.transformer.revision,
-                "normalize": True,
-                "truncation": "model-max-length",
-            }
+        vectors = self.index.enabled_vectors
+        config = {"collection": self.qdrant.collection, "vectors": sorted(vectors), "format": "movie-text-v2"}
+        if "bm25" in vectors:
+            config["bm25"] = self.bm25.model_dump()
+        if "transformer" in vectors:
+            config["transformer"] = {"model": E5Encoder.MODEL_ID, "revision": E5Encoder.REVISION, "normalize": True}
         return config
 
 
-def load_config(path: Path) -> AppConfig:
-    path = path.resolve()
+def load_config(path: Path) -> ServiceSettings:
     with path.open("rb") as stream:
-        config = AppConfig.model_validate(tomllib.load(stream))
-    config.index.dataset_path = (path.parent / config.index.dataset_path).resolve()
-    config.index.state_dir = (path.parent / config.index.state_dir).resolve()
-    if config.qdrant.path is not None:
-        config.qdrant.path = (path.parent / config.qdrant.path).resolve()
-    return config
+        settings = ServiceSettings.model_validate(tomllib.load(stream))
+    base = path.resolve().parent
+    settings.index.state_dir = base / settings.index.state_dir
+    settings.index.dataset_path = base / settings.index.dataset_path
+    if settings.qdrant.path is not None:
+        settings.qdrant.path = base / settings.qdrant.path
+    return settings
