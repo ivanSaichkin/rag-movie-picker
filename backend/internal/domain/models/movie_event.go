@@ -10,7 +10,9 @@ import (
 type MovieEventOperation string
 
 const (
-	MovieEventOperationSet    MovieEventOperation = "set"
+	// MovieEventOperationSet creates or updates a personal-list entry.
+	MovieEventOperationSet MovieEventOperation = "set"
+	// MovieEventOperationDelete removes a personal-list entry.
 	MovieEventOperationDelete MovieEventOperation = "delete"
 )
 

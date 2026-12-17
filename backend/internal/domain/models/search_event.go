@@ -10,7 +10,9 @@ import (
 type SearchEventStatus string
 
 const (
-	SearchEventStatusOK    SearchEventStatus = "ok"
+	// SearchEventStatusOK means the request returned a result, including an empty one.
+	SearchEventStatusOK SearchEventStatus = "ok"
+	// SearchEventStatusError means the request failed after validation.
 	SearchEventStatusError SearchEventStatus = "error"
 )
 
@@ -18,7 +20,9 @@ const (
 type SearchEventSource string
 
 const (
-	SearchEventSourceGuest         SearchEventSource = "guest"
+	// SearchEventSourceGuest is an anonymous recommendation request.
+	SearchEventSourceGuest SearchEventSource = "guest"
+	// SearchEventSourceAuthenticated is a recommendation request with a user.
 	SearchEventSourceAuthenticated SearchEventSource = "authenticated"
 )
 
