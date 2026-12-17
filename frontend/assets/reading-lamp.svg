@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 120">
+  <defs>
+    <linearGradient id="brass">
+      <stop stop-color="#442917"/><stop offset=".18" stop-color="#aa7037"/>
+      <stop offset=".36" stop-color="#ffdc97"/><stop offset=".54" stop-color="#c59250"/>
+      <stop offset=".8" stop-color="#77451f"/><stop offset="1" stop-color="#392012"/>
+    </linearGradient>
+    <linearGradient id="enamel" x2="0" y2="1">
+      <stop stop-color="#364436"/><stop offset=".16" stop-color="#52644c"/>
+      <stop offset=".4" stop-color="#304439"/><stop offset=".86" stop-color="#10221d"/>
+      <stop offset="1" stop-color="#080f0d"/>
+    </linearGradient>
+    <linearGradient id="glaze">
+      <stop stop-color="#050f0be6"/><stop offset=".16" stop-color="#19372933"/>
+      <stop offset=".33" stop-color="#cee8bd30"/><stop offset=".6" stop-color="#132a1a33"/>
+      <stop offset=".86" stop-color="#060e0bbd"/><stop offset="1" stop-color="#b79e594d"/>
+    </linearGradient>
+    <radialGradient id="bulb">
+      <stop stop-color="#fffef0"/><stop offset=".65" stop-color="#fff2c4"/>
+      <stop offset=".9" stop-color="#ffca72"/><stop offset="1" stop-color="#af6125"/>
+    </radialGradient>
+    <linearGradient id="fade" x2="0" y2="1"><stop stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="white"/></linearGradient>
+    <mask id="top"><path fill="url(#fade)" d="M130 0h20v28h-20z"/></mask>
+    <path id="shade" d="M11 89Q10 85 17 81C59 65 67 43 118 42H162C213 43 221 65 263 81Q270 85 269 89Q140 105 11 89Z"/>
+    <filter id="soft" x="-35%" y="-200%" width="170%" height="500%"><feGaussianBlur stdDeviation="5"/></filter>
+  </defs>
+  <rect x="136" width="8" height="28" fill="url(#brass)" mask="url(#top)"/>
+  <g fill="url(#brass)" stroke="#4e341c" stroke-width=".8">
+    <rect x="131" y="23" width="18" height="12" rx="3"/>
+    <path d="M119 45v-5q10-2 11-9h20q1 7 11 9v5z"/>
+    <rect x="114" y="40" width="52" height="5" rx="2.5"/>
+  </g>
+  <use href="#shade" fill="url(#enamel)" stroke="#967141" stroke-width="1.2"/>
+  <use href="#shade" fill="url(#glaze)"/>
+  <path d="M52 72Q92 41 125 48Q103 49 83 65Z" fill="#ffffcd" opacity=".22" filter="url(#soft)"/>
+  <path d="M28 80Q57 68 75 55Q94 43 117 44" fill="none" stroke="#e7d2a0" opacity=".55"/>
+  <ellipse cx="140" cy="90" rx="130" ry="10" fill="url(#brass)" stroke="#6b4424"/>
+  <ellipse cx="140" cy="92" rx="124" ry="7.5" fill="#472611"/>
+  <ellipse cx="140" cy="94" rx="118" ry="6.8" fill="url(#bulb)"/>
+  <ellipse cx="140" cy="97" rx="107" ry="5" fill="#ffda88" filter="url(#soft)" opacity=".8"/>
+  <ellipse cx="140" cy="94" rx="95" ry="3.3" fill="#fffbed"/>
+</svg>
