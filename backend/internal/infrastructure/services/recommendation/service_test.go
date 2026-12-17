@@ -12,8 +12,10 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/models"
+	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/ports"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/rules"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/infrastructure/services/recommendation"
+	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/platform/requestid"
 )
 
 var testUserID = uuid.MustParse("11111111-1111-1111-1111-111111111111")
@@ -99,7 +101,11 @@ func catalogFixture() models.Catalog {
 }
 
 func newService(catalog *fakeCatalog, rag *fakeRAG, history *fakeHistory) *recommendation.Service {
-	return recommendation.NewService(catalog, rag, history, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	return newServiceWithEvents(catalog, rag, history, nil)
+}
+
+func newServiceWithEvents(catalog *fakeCatalog, rag *fakeRAG, history *fakeHistory, events ports.SearchEventRecorder) *recommendation.Service {
+	return recommendation.NewService(catalog, rag, history, events, slog.New(slog.NewJSONHandler(io.Discard, nil)))
 }
 
 func sampleResponse() models.Recommendation {
@@ -349,5 +355,156 @@ func TestChatCheckedBeforeRetrieval(t *testing.T) {
 	result, err := service.Recommend(context.Background(), testUserID, request)
 	if err != nil || result.ChatID == nil || *result.ChatID != id {
 		t.Fatalf("append chat result=%+v, err=%v", result, err)
+	}
+}
+
+type fakeEvents struct {
+	events []models.SearchEvent
+	err    error
+}
+
+func (f *fakeEvents) Record(_ context.Context, event models.SearchEvent) error {
+	f.events = append(f.events, event)
+	return f.err
+}
+
+func TestRecommendRecordsSearchEvent(t *testing.T) {
+	historyID := uuid.New()
+	events := &fakeEvents{}
+	limit := 3
+	strategy := "transformer"
+	service := newServiceWithEvents(
+		&fakeCatalog{catalog: catalogFixture()},
+		&fakeRAG{response: sampleResponse()},
+		&fakeHistory{id: historyID},
+		events,
+	)
+
+	ctx := requestid.WithID(context.Background(), "req-42")
+	result, err := service.Recommend(ctx, testUserID, models.RecommendationRequest{
+		Query:    "  Космос   и звёзды  ",
+		Limit:    &limit,
+		Strategy: &strategy,
+	})
+	if err != nil {
+		t.Fatalf("Recommend() error = %v", err)
+	}
+	if result.HistoryID == nil || len(events.events) != 1 {
+		t.Fatalf("history_id=%v events=%d", result.HistoryID, len(events.events))
+	}
+
+	event := events.events[0]
+	if event.RequestID != "req-42" || event.UserID == nil || *event.UserID != testUserID {
+		t.Fatalf("event identity = %+v", event)
+	}
+	if event.Query != "Космос   и звёзды" || event.QueryNorm != "космос и звёзды" {
+		t.Fatalf("event query = %q / %q", event.Query, event.QueryNorm)
+	}
+	if event.StrategyRequested != strategy || event.StrategyUsed != "hybrid" || event.Mode != "generated" {
+		t.Fatalf("event strategy/mode = %+v", event)
+	}
+	if event.LimitRequested == nil || *event.LimitRequested != limit {
+		t.Fatalf("event limit = %v", event.LimitRequested)
+	}
+	if event.Status != models.SearchEventStatusOK || event.ErrorCode != "" || event.Source != models.SearchEventSourceAuthenticated {
+		t.Fatalf("event status/source = %+v", event)
+	}
+	if event.HistoryID == nil || *event.HistoryID != historyID {
+		t.Fatalf("event history_id = %v", event.HistoryID)
+	}
+	if event.ResultCount != 1 || len(event.ResultItems) != 1 || event.ResultItems[0].Title != "The Matrix" {
+		t.Fatalf("event result = %+v", event)
+	}
+	if len(event.Warnings) != 1 || event.Warnings[0] != "FEWER_RESULTS" {
+		t.Fatalf("event warnings = %v", event.Warnings)
+	}
+	if event.RAGDurationMS == nil || event.LatencyMS < 0 {
+		t.Fatalf("event timing = latency:%d rag:%v", event.LatencyMS, event.RAGDurationMS)
+	}
+}
+
+func TestRecommendGuestRecordsSearchEvent(t *testing.T) {
+	events := &fakeEvents{}
+	service := newServiceWithEvents(
+		&fakeCatalog{catalog: catalogFixture()},
+		&fakeRAG{response: models.Recommendation{Mode: "retrieval_only"}},
+		&fakeHistory{},
+		events,
+	)
+
+	ctx := requestid.WithID(context.Background(), "req-guest")
+	if _, err := service.RecommendGuest(ctx, models.RecommendationRequest{Query: " space "}); err != nil {
+		t.Fatalf("RecommendGuest() error = %v", err)
+	}
+	if len(events.events) != 1 {
+		t.Fatalf("events = %d, want 1", len(events.events))
+	}
+	event := events.events[0]
+	if event.UserID != nil || event.Source != models.SearchEventSourceGuest {
+		t.Fatalf("guest identity = %+v", event)
+	}
+	if event.Status != models.SearchEventStatusOK || event.QueryNorm != "space" || event.ResultCount != 0 {
+		t.Fatalf("guest event = %+v", event)
+	}
+}
+
+func TestRecommendRecordsRAGFailure(t *testing.T) {
+	events := &fakeEvents{}
+	service := newServiceWithEvents(
+		&fakeCatalog{catalog: catalogFixture()},
+		&fakeRAG{err: rules.ErrUnavailable},
+		&fakeHistory{},
+		events,
+	)
+
+	ctx := requestid.WithID(context.Background(), "req-error")
+	if _, err := service.Recommend(ctx, testUserID, models.RecommendationRequest{Query: "космос"}); !errors.Is(err, rules.ErrUnavailable) {
+		t.Fatalf("error = %v, want ErrUnavailable", err)
+	}
+	if len(events.events) != 1 {
+		t.Fatalf("events = %d, want 1", len(events.events))
+	}
+	event := events.events[0]
+	if event.Status != models.SearchEventStatusError || event.ErrorCode != "DEPENDENCY_UNAVAILABLE" {
+		t.Fatalf("error event = %+v", event)
+	}
+	if event.ResultItems == nil || event.Warnings == nil {
+		t.Fatalf("empty result arrays must be non-nil: items=%v warnings=%v", event.ResultItems, event.Warnings)
+	}
+}
+
+func TestRecommendValidationErrorDoesNotRecordEvent(t *testing.T) {
+	events := &fakeEvents{}
+	service := newServiceWithEvents(
+		&fakeCatalog{catalog: catalogFixture()},
+		&fakeRAG{},
+		&fakeHistory{},
+		events,
+	)
+
+	ctx := requestid.WithID(context.Background(), "req-validation")
+	if _, err := service.Recommend(ctx, testUserID, models.RecommendationRequest{Query: "   "}); err == nil {
+		t.Fatal("validation error expected")
+	}
+	if len(events.events) != 0 {
+		t.Fatalf("validation event recorded: %+v", events.events)
+	}
+}
+
+func TestRecommendSurvivesSearchEventFailure(t *testing.T) {
+	events := &fakeEvents{err: errors.New("analytics unavailable")}
+	service := newServiceWithEvents(
+		&fakeCatalog{catalog: catalogFixture()},
+		&fakeRAG{response: sampleResponse()},
+		&fakeHistory{id: uuid.New()},
+		events,
+	)
+
+	ctx := requestid.WithID(context.Background(), "req-analytics-down")
+	if _, err := service.Recommend(ctx, testUserID, models.RecommendationRequest{Query: "космос"}); err != nil {
+		t.Fatalf("Recommend() must not depend on analytics: %v", err)
+	}
+	if len(events.events) != 1 {
+		t.Fatalf("analytics attempt = %d, want 1", len(events.events))
 	}
 }

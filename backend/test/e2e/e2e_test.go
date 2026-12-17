@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -181,6 +182,26 @@ func TestBackendEndToEnd(t *testing.T) {
 		t.Fatalf("reason and warnings must be present: %+v", recommendation)
 	}
 
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatalf("connect to e2e postgres: %v", err)
+	}
+	defer pool.Close()
+
+	var eventCount int
+	var eventStatus, eventSource string
+	var eventResultCount int
+	if err := pool.QueryRow(ctx, `
+		SELECT count(*), min(status), min(source), min(result_count)
+		FROM search_events
+		WHERE query = 'космос' AND query_norm = 'космос'
+	`).Scan(&eventCount, &eventStatus, &eventSource, &eventResultCount); err != nil {
+		t.Fatalf("read search event: %v", err)
+	}
+	if eventCount != 1 || eventStatus != "ok" || eventSource != "authenticated" || eventResultCount != 1 {
+		t.Fatalf("search events = count %d, status %q, source %q, results %d", eventCount, eventStatus, eventSource, eventResultCount)
+	}
+
 	statusCode, body = do(t, client, http.MethodGet, baseURL+"/api/v1/history", nil, accessToken)
 	requireStatus(t, statusCode, http.StatusOK, body)
 	var historyList struct {
@@ -271,6 +292,14 @@ func TestBackendEndToEnd(t *testing.T) {
 	unmarshal(t, body, &listed)
 	if listed.Liked != nil {
 		t.Fatalf("moving back must clear the rating: %+v", listed)
+	}
+
+	var movieEventCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM movie_events WHERE movie_id = 603`).Scan(&movieEventCount); err != nil {
+		t.Fatalf("read movie events: %v", err)
+	}
+	if movieEventCount != 3 {
+		t.Fatalf("movie events = %d, want 3", movieEventCount)
 	}
 
 	// Refresh rotation: the old cookie must be rejected, the current one works.

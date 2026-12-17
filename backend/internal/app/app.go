@@ -23,6 +23,8 @@ type App struct {
 	server         *server.Server
 	metricsServer  *server.Server
 	cleaner        *cleanup.RefreshTokenCleaner
+	searchEvents   *cleanup.SearchEventCleaner
+	movieEvents    *cleanup.MovieEventCleaner
 }
 
 // New builds the service through the factories in this package: resources,
@@ -51,6 +53,8 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		server:         newHTTPServer(cfg, logger, infra, appServices, appMetrics),
 		metricsServer:  newMetricsServer(cfg, logger, appMetrics),
 		cleaner:        appServices.cleaner,
+		searchEvents:   appServices.searchEventCleaner,
+		movieEvents:    appServices.movieEventCleaner,
 	}, nil
 }
 
@@ -62,6 +66,14 @@ func (a *App) Run(ctx context.Context) error {
 
 	group.Go(func() error {
 		a.cleaner.Run(groupCtx)
+		return nil
+	})
+	group.Go(func() error {
+		a.searchEvents.Run(groupCtx)
+		return nil
+	})
+	group.Go(func() error {
+		a.movieEvents.Run(groupCtx)
 		return nil
 	})
 	group.Go(func() error {

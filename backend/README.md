@@ -1,23 +1,52 @@
-# Go-бэкенд
+# Go-бэкенд RAG Movie Picker
 
-HTTP-сервис RAG Movie Picker: аккаунты, авторизация по JWT, история поиска и личные списки в PostgreSQL, вызовы Python RAG по gRPC. Требования, архитектура, HTTP API и модель данных описаны в [корневом README](../README.md) — он остаётся единственным источником истины. Этот файл описывает только разработку сервиса.
+![Go backend CI](https://github.com/ivanSaichkin/rag-movie-picker/actions/workflows/backend-ci.yml/badge.svg)
+![Go 1.26](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)
+![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Redis 7](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)
+![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 
-## Текущее состояние
+HTTP API для подбора фильмов: аккаунты, JWT-авторизация, история, чаты и личные списки в PostgreSQL, вызовы Python RAG по gRPC, метрики и мониторинг.
 
-Реализованы каркас сервиса, слой PostgreSQL и авторизация:
+`Go 1.26` · `gin` · `PostgreSQL 16` · `Redis 7` · `gRPC` · `Prometheus` · `Grafana` · `Docker`
+
+Требования и архитектура — в [корневом README](../README.md). Здесь — реализация, решения и эксплуатация сервиса.
+
+## Возможности
+
+Сервис реализует:
 
 - конфигурация из окружения, JSON-логи, `request_id`, единый конверт ошибок, `/health` и `/ready`;
-- graceful shutdown, миграции `users`, `refresh_tokens`, `search_history`, `user_movies` и репозитории аккаунтов и refresh-токенов;
+- graceful shutdown, миграции `users`, `refresh_tokens`, `search_history`, `chats`, `user_movies` и репозитории аккаунтов и refresh-токенов;
 - Argon2id, access/refresh JWT, ротация refresh-токенов с отзывом семьи, проверка `Origin`, ограничение частоты через Redis или память;
 - gRPC-клиент RAG с дедлайном и `request_id` в metadata, кеш каталога на 5 минут, `GET /api/v1/catalog` и `GET /api/v1/movies/{movie_id}`;
 - подбор `POST /api/v1/recommendations` с валидацией фильтров по каталогу и снимком результата в `search_history`, история `GET/DELETE /api/v1/history`;
 - гостевой каталог и поиск через `/api/v1/guest`, с отключением LLM на сервере;
 - чаты владельца через `/api/v1/chats`, продолжение через поле `chat_id` в запросе подбора;
-- личные списки `GET/PUT/DELETE /api/v1/my/movies` со снимком карточки из RAG на первой записи.
+- личные списки `GET/PUT/DELETE /api/v1/my/movies` со снимком карточки из RAG на первой записи;
+- Prometheus-метрики на отдельном listener: HTTP, RAG, PostgreSQL pool, `go_*`/`process_*`;
+- monitoring-стек Prometheus + Grafana с авторизацией и доступом только через SSH-туннель;
+- аналитика поиска и личных списков в PostgreSQL: `search_events`, `movie_events`, retention 90 дней и SQL-дашборды Grafana.
 
 Каталог, карточки, подбор и первые записи в личные списки обращаются к Python RAG: при недоступном сервисе такие ручки отвечают 503 (каталог может отдаться из кеша), а вход продолжит работать. Фронтенд использует тот же origin, что и API.
 
-Документация по слоям: [auth.md](docs/auth.md), [database.md](docs/database.md), [caching.md](docs/caching.md), [cache.md](docs/cache.md) (кеш каталога), [rate-limiting.md](docs/rate-limiting.md), [api.md](docs/api.md).
+## Документация
+
+| Документ | Содержание |
+|---|---|
+| [architecture.md](docs/architecture.md) | слои, сборка, жизненный цикл, сценарии, данные, наблюдаемость |
+| [decisions.md](docs/decisions.md) | принятые решения и компромиссы в формате ADR |
+| [observability.md](docs/observability.md) | метрики, Prometheus, Grafana, доступ администратора |
+| [analytics.md](docs/analytics.md) | `search_events`, `movie_events`, retention, SQL-дашборды |
+| [concurrency.md](docs/concurrency.md) | гонки, блокировки, транзакции, graceful shutdown и ключевые вопросы эксплуатации |
+| [load-testing.md](docs/load-testing.md) | методика k6, API-only и полный путь, результаты и ограничения |
+| [api.md](docs/api.md) | HTTP API: эндпоинты, ошибки, пагинация, идемпотентность |
+| [auth.md](docs/auth.md) | JWT, refresh-ротация, cookie, CSRF, лимиты |
+| [database.md](docs/database.md) | схема PostgreSQL, чаты, JSONB, транзакции, миграции |
+| [caching.md](docs/caching.md) | Redis, fallback, ключи и TTL |
+| [cache.md](docs/cache.md) | кеш каталога: ключ, формат, актуальность |
+| [rate-limiting.md](docs/rate-limiting.md) | лимиты, окна, клиентский IP, отказы |
+| [deploy/vps/README.md](../deploy/vps/README.md) | CI/CD и деплой на VPS |
 
 ## Контракт RAG
 
@@ -25,13 +54,11 @@ HTTP-сервис RAG Movie Picker: аккаунты, авторизация п�
 
 `POST /api/v1/recommendations` передаёт в RAG поле `disable_llm` для отключения всех обращений к LLM в текущем запросе. Поле `generate_explanations` управляет отдельно финальным выбором.
 
-Новые возможности контракта на нашей стороне **не реализованы**:
+Бэкенд использует только `Recommend`, `GetMovie` и `GetCatalog`. Границы контракта:
 
-- `InspectRecommendation` не вызывается и не проксируется: RPC возвращает диагностику (сырые промпты, ответы LLM, кандидатов и тайминги), наружу её не отдаём;
+- `InspectRecommendation` не вызывается и не проксируется: RPC возвращает диагностику (сырые промпты, ответы LLM, кандидатов и тайминги), наружу она не отдаётся;
 - `RecommendRequest.candidate_limit` не передаётся: итоговое количество задаётся `limit`, пул кандидатов RAG считает по своей формуле;
 - `Catalog.max_candidates` не попадает в `GET /api/v1/catalog` и не участвует в валидации лимитов.
-
-Если понадобится UI-настройка пула кандидатов, это отдельная задача: пробросить поле, проверить его по `max_candidates` и расширить DTO каталога.
 
 ## Структура
 
@@ -43,9 +70,9 @@ backend/
 ├── internal/
 │   ├── app/                    # точка сборки зависимостей и жизненный цикл
 │   ├── config/                 # env → Config, валидация
-│   ├── platform/               # сквозные помощники (request id)
+│   ├── platform/               # сквозные помощники (request id, metrics)
 │   ├── domain/
-│   │   ├── models/             # User, RefreshToken, Session
+│   │   ├── models/             # User, Session, Catalog, MovieCard, History, Chat, UserMovie
 │   │   ├── rules/              # доменные ошибки и валидация
 │   │   └── ports/              # контракты репозиториев, сервисов, кеша
 │   ├── infrastructure/
@@ -55,10 +82,11 @@ backend/
 │   │   └── services/           # auth, catalog, cleanup, history, recommendation, usermovies
 │   └── interfaces/http/
 │       ├── dto/                # JSON-контракты
-│       ├── handlers/           # health, auth, catalog, recommendation, history, user_movie
+│       ├── handlers/           # health, auth, catalog, recommendation, history, chats, user_movie
 │       └── server/             # http.Server и middleware
 ├── pkg/testutils/              # httptest-хелперы для тестов
 ├── docs/                       # детальная документация сервиса
+├── test/                       # e2e
 ├── Makefile
 └── .golangci.yml
 ```
@@ -111,6 +139,8 @@ make test-e2e     # go test -tags=e2e ./test/e2e/
 make check              # go fmt, go vet, golangci-lint, тесты с -race
 make test-integration   # PostgreSQL в testcontainers, нужен Docker
 ```
+
+`make coverage` запускает unit + integration + e2e и печатает общее покрытие; полный прогон требует Docker.
 
 `make check` использует `golangci-lint` из `PATH`; нужна версия 2.15 или новее, собранная с Go 1.26+, иначе линтер откажется работать с `go 1.26.0` в `go.mod`. Версию можно передать явно: `make check GOLANGCI_LINT=/путь/к/golangci-lint`.
 
