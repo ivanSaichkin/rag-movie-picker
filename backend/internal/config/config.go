@@ -82,6 +82,7 @@ type Config struct {
 	HTTPAddress            string
 	MetricsAddress         string
 	FrontendDir            string
+	PostersDir             string
 	LogLevel               slog.Level
 	DatabaseURL            string
 	PostgresMaxConnections int32
@@ -162,6 +163,7 @@ func loadHTTP(cfg *Config) error {
 		return fmt.Errorf("HTTP_ADDR: %w", err)
 	}
 
+	cfg.PostersDir = strings.TrimSpace(os.Getenv("POSTERS_DIR"))
 	cfg.FrontendDir = strings.TrimSpace(os.Getenv("FRONTEND_DIR"))
 	level, err := LoadLogLevel()
 	if err != nil {

@@ -6,6 +6,7 @@ import pytest
 
 from movie_rag.adapters.openrouter import OpenRouterClient
 from movie_rag.config import LLMSettings, SearchSettings
+from movie_rag.diagnostics import Diagnostics
 from movie_rag.models import Candidate, Filters, Movie, RecommendRequest
 from movie_rag.ranking.llm_ranker import LLMRanker, RankingUnavailable
 from movie_rag.recommender import Recommender
@@ -25,7 +26,7 @@ def reply(grades):
     ("grades", "expected_ids", "mode", "matches"),
     [
         ([(3, 1), (2, 0), (1, 1)], [3, 1], "generated", True),
-        ([(2, 0), (1, 1), (3, -1)], [1], "generated", True),
+        ([(2, 0), (1, 1), (3, -1)], [1, 2], "generated", True),
         ([(3, -1), (2, 0), (1, 0)], [2, 1], "generated", False),
         ([(1, -1), (2, -1), (3, -1)], [], "empty", False),
     ],
@@ -82,6 +83,73 @@ def test_only_complete_cards_are_sent_and_unknown_evaluations_are_rejected():
     client.complete.return_value = reply([(2, 1)])
     with pytest.raises(RankingUnavailable):
         ranker.rank("film", Filters(), candidates, 2)
+
+
+def title_reply(titles, grade=1):
+    picks = [{"title": title, "relevance": grade, "description": f"Описание {i}."} for i, title in enumerate(titles, 1)]
+    return json.dumps({"picks": picks})
+
+
+@pytest.mark.parametrize("titles_only", [False, True])
+def test_fill_ten_with_three_matches_and_seven_alternatives(titles_only):
+    pipeline, client = Mock(), Mock()
+    movies = [Movie(i, f"Фильм {i}") for i in range(1, 13)]
+    pipeline.search.return_value = RetrievalResult([Candidate(m) for m in movies], "hybrid")
+    grades = [(8, 0), (5, 1), (9, 0), (3, 1), (7, 1), (2, 0), (6, 0), (1, 0), (4, 0), (10, 0)]
+    if titles_only:
+        client.complete.return_value = json.dumps(
+            {"picks": [{"title": f"Фильм {i}", "relevance": grade, "description": f"Выбор {i}."} for i, grade in grades]}
+        )
+    else:
+        client.complete.return_value = reply([(12, -1), *grades, (11, 0)])
+    ranker = LLMRanker(client, context_bytes=24000, titles_only=titles_only)
+    rec = Recommender(pipeline, SearchSettings(), movie_count=12, ranker=ranker)
+    response = rec.recommend(RecommendRequest("кино", limit=10))
+    client.complete.assert_called_once()
+    assert [item.movie.movie_id for item in response.items] == [5, 3, 7, 8, 9, 2, 6, 1, 4, 10]
+    assert response.has_matches and not response.warnings
+    if titles_only:
+        assert response.explanation.startswith("«Фильм 5»")
+        assert response.explanation.count("Альтернатива") == 7
+
+
+def test_titles_only_sends_strings_and_restores_catalog_cards():
+    movies = [Movie(i, f"Фильм {i}", year=2000, overview="я" * 24000) for i in range(1, 201)]
+    movies[1].title = movies[0].title
+    pipeline, client = Mock(), Mock()
+    pipeline.search.return_value = RetrievalResult([Candidate(movie) for movie in movies], "hybrid")
+    client.complete.return_value = title_reply(["Фильм 200", "Фильм 1"])
+    ranker = LLMRanker(client, context_bytes=24000, titles_only=True)
+    rec = Recommender(pipeline, SearchSettings(), movie_count=200, ranker=ranker)
+    trace = Diagnostics()
+    response = rec.recommend(RecommendRequest("кино", limit=10, candidate_limit=200), diagnostics=trace)
+    payload = json.loads(client.complete.call_args.args[1])
+    assert payload == {"query": "кино", "limit": 10, "candidates": [movie.title for movie in movies]}
+    assert trace.llm_candidate_ids == list(range(1, 201))
+    assert response.has_matches and response.mode == "generated"
+    assert [w.code for w in response.warnings] == ["FEWER_RESULTS"]
+    assert [item.movie for item in response.items] == [movies[-1], movies[0]]
+    assert response.explanation == "«Фильм 200» — Описание 1.\n\n«Фильм 1» — Описание 2."
+
+
+@pytest.mark.parametrize("titles", [["Missing"], ["A", "A"], ["A", "B", "C"], [1]])
+def test_titles_only_rejects_invalid_selection(titles):
+    client = Mock()
+    client.complete.return_value = title_reply(titles)
+    ranker = LLMRanker(client, context_bytes=24000, titles_only=True)
+    with pytest.raises(RankingUnavailable):
+        ranker.rank("film", Filters(), [Candidate(Movie(i, title)) for i, title in enumerate("ABC", 1)], 2)
+
+
+@pytest.mark.parametrize("titles, grades", [(["A"], [0]), ([], [])])
+def test_titles_only_honors_context_and_alternatives(titles, grades):
+    client = Mock()
+    client.complete.return_value = title_reply(titles, grade=0)
+    ranker = LLMRanker(client, context_bytes=3000, titles_only=True)
+    result = ranker.rank("film", Filters(), [Candidate(Movie(10, "A")), Candidate(Movie(20, "я" * 2000))], 1)
+    assert json.loads(client.complete.call_args.args[1])["candidates"] == ["A"]
+    assert result.submitted_count == 1
+    assert [item.relevance for item in result.assessments] == grades
 
 
 @pytest.mark.parametrize(

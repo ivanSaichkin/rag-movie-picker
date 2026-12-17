@@ -59,6 +59,12 @@ services:
       RAG_GRPC_ADDR: ${RAG_GRPC_ADDR_CONTAINER:-host.docker.internal:50051}
       RAG_TIMEOUT_SECONDS: ${RAG_TIMEOUT_SECONDS:-30}
       METRICS_ADDR: ${METRICS_ADDR_CONTAINER:-0.0.0.0:9090}
+      POSTERS_DIR: /app/posters
+    volumes:
+      - type: bind
+        source: "${POSTERS_DIR:-../../data/raw/TMDB 75000 Popular/posters}"
+        target: /app/posters
+        read_only: true
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

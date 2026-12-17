@@ -545,7 +545,7 @@ function dvdCase(movie, className, usedScenes) {
   const front = element('span', 'dvd-case-front');
   const fallback = archiveFrame(movie, usedScenes);
   fallback.prepend(element('span', 'dvd-cover-title', movie.title));
-  front.append(fallback, element('span', 'dvd-poster'));
+  front.append(fallback);
   const spine = element('span', 'dvd-case-spine');
   const label = element('span', 'tape-label');
   label.append(element('span', 'tape-format', 'VHS'), element('span', 'dvd-spine-title', movie.title));
@@ -559,11 +559,26 @@ function dvdCase(movie, className, usedScenes) {
 const posterView = $('#poster-view');
 const posterPreview = $('#poster-preview');
 
+function selectCase(card, selected) {
+  card.setAttribute('aria-pressed', String(selected));
+  if (!selected || card.dataset.posterRequested) return;
+  card.dataset.posterRequested = 'true';
+  const image = element('img', 'dvd-poster');
+  image.alt = '';
+  image.addEventListener('load', () => {
+    $('.archive-frame', card).replaceWith(image);
+    // The preview can open while the cover is still loading.
+    if (posterView.open && posterPreview.dataset.movieId === card.dataset.movieId) {
+      posterPreview.replaceChildren(image.cloneNode());
+    }
+  }, { once: true });
+  image.src = '/api/v1/posters/' + encodeURIComponent(card.dataset.movieId);
+}
+
 function openPoster(card) {
-  const position = getComputedStyle(card).getPropertyValue('--poster-position');
-  const artwork = position ? element('span', 'dvd-poster') : $('.archive-frame', card).cloneNode(true);
-  if (position) artwork.style.setProperty('--poster-position', position);
+  const artwork = $('.dvd-case-front', card).firstElementChild.cloneNode(true);
   artwork.setAttribute('aria-hidden', 'true');
+  posterPreview.dataset.movieId = card.dataset.movieId;
   posterPreview.replaceChildren(artwork);
   $('#poster-name').textContent = card.title;
   posterView.showModal();
@@ -731,7 +746,7 @@ function renderResponse(response) {
     if (selected !== index) {
       selected = index;
       for (const [position, card] of frames.entries()) {
-        card.setAttribute('aria-pressed', String(position === index));
+        selectCase(card, position === index);
         card.tabIndex = position === index ? 0 : -1;
       }
       previous.setAttribute('aria-disabled', String(index === 0));
@@ -882,12 +897,12 @@ function renderCollectionList() {
   const usedScenes = new Set();
   for (const movie of data?.items || []) {
     const row = dvdCase(movie, 'collection-row', usedScenes);
-    row.setAttribute('aria-pressed', String(selectedMovie?.movie_id === movie.movie_id));
+    selectCase(row, selectedMovie?.movie_id === movie.movie_id);
     bindCaseSelection(row, (scroll) => {
       if (selectedMovie?.movie_id !== movie.movie_id) {
         selectedMovie = movieStates.get(movie.movie_id) || movie;
         for (const candidate of dom.collectionList.children) {
-          candidate.setAttribute('aria-pressed', String(candidate === row));
+          selectCase(candidate, candidate === row);
         }
         setMessage(dom.error);
         renderCollectionDetail();

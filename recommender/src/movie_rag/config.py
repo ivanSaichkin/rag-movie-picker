@@ -93,6 +93,7 @@ class LLMSettings(Settings):
     model: str = ""
     reasoning_enabled: bool | None = None
     structured_outputs: bool = True
+    titles_only: bool = Field(default=False, strict=True)
     api_key_env: str = "LLM_API_KEY"
     timeout_seconds: PositiveFloat = 20
     max_output_tokens: PositiveInt = 4096

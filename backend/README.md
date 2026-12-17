@@ -19,6 +19,12 @@ HTTP-сервис RAG Movie Picker: аккаунты, авторизация п�
 
 Документация по слоям: [auth.md](docs/auth.md), [database.md](docs/database.md), [caching.md](docs/caching.md), [cache.md](docs/cache.md) (кеш каталога), [rate-limiting.md](docs/rate-limiting.md), [api.md](docs/api.md).
 
+## Локальные постеры
+
+Docker Compose подключает `../../data/raw/TMDB 75000 Popular/posters` относительно каталога `backend` только для чтения. Чтобы использовать другой каталог, укажите `POSTERS_DIR` в `backend/.env`. При запуске Go без Docker передайте `POSTERS_DIR` через окружение процесса.
+
+При старте API индексирует имена JPEG вида `<movie_id>_ru_<hash>.jpg` и `<movie_id>_en_<hash>.jpg`. Файлы читаются при выборе фильма. Русская обложка имеет приоритет, за ней идёт английская. Если нет обеих, интерфейс оставляет жанровую иллюстрацию. После добавления файлов перезапустите API. Пересобирать индекс Qdrant не нужно.
+
 ## Контракт RAG
 
 Контракт — [proto/rag/v1/rag.proto](../proto/rag/v1/rag.proto), сгенерированные клиенты — в [pkg/ragapi](../pkg/ragapi). Бэкенд использует только `Recommend`, `GetMovie` и `GetCatalog`.

@@ -169,11 +169,10 @@ class Recommender:
     @staticmethod
     def _ranked_response(result: RetrievalResult, ranking: RankingResult, limit: int) -> RecommendResponse:
         warnings = result.warnings.copy()
-        if len(ranking.assessments) < len(result.candidates):
+        if (ranking.submitted_count or len(ranking.assessments)) < len(result.candidates):
             warnings.append(Warning(code="CONTEXT_LIMIT", message="Часть кандидатов не поместилась в контекст модели."))
         has_matches = any(item.relevance == 1 for item in ranking.assessments)
-        grade = 1 if has_matches else 0
-        selected = [item.movie_id for item in ranking.assessments if item.relevance == grade][:limit]
+        selected = [item.movie_id for grade in (1, 0) for item in ranking.assessments if item.relevance == grade][:limit]
         movies = {candidate.movie.movie_id: candidate.movie for candidate in result.candidates}
         if not has_matches:
             warnings.append(Warning(code="NO_RELEVANT_MATCHES", message="Среди оценённых фильмов нет подтверждённых совпадений."))

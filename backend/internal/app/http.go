@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/config"
+	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/infrastructure/adapters/posters"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/infrastructure/adapters/router"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/interfaces/http/handlers"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/interfaces/http/server"
@@ -21,7 +22,14 @@ func newHTTPServer(cfg config.Config, logger *slog.Logger, infra *infrastructure
 	userMovieHandler := handlers.NewUserMovieHandler(appServices.userMovieService)
 	healthHandler := handlers.NewHealthHandler(appServices.readinessCheck)
 
+	posterStore, err := posters.New(cfg.PostersDir)
+	if err != nil {
+		logger.Warn("poster directory unavailable, using genre illustrations", "error", err)
+		posterStore = &posters.Store{}
+	}
+
 	engine := router.New(router.Params{
+		Posters:             handlers.NewPosterHandler(posterStore),
 		Logger:              logger,
 		Health:              healthHandler,
 		Auth:                authHandler,

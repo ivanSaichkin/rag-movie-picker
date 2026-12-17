@@ -38,6 +38,7 @@ type Params struct {
 	Authenticate        gin.HandlerFunc
 	AllowedOrigin       string
 	FrontendDir         string
+	Posters             *handlers.PosterHandler
 	RegistrationEnabled bool
 	Metrics             *platformmetrics.Metrics
 	Limiters            Limiters
@@ -95,6 +96,10 @@ func New(params Params) *gin.Engine {
 	auth.POST("/logout", params.Auth.Logout)
 	auth.GET("/me", with(params.Authenticate, params.Auth.CurrentUser)...)
 
+	if params.Posters != nil {
+		v1.GET("/posters/:movie_id", params.Posters.Get)
+		v1.HEAD("/posters/:movie_id", params.Posters.Get)
+	}
 	if params.Catalog != nil {
 		v1.GET("/guest/catalog", params.Catalog.Catalog)
 		v1.GET("/catalog", with(params.Authenticate, params.Catalog.Catalog)...)

@@ -125,7 +125,11 @@ def run(command: str, config_path: Path) -> None:
         if settings.llm.enabled:
             http = stack.enter_context(httpx.Client())
             key = read_api_key(settings.llm.api_key_env, base / ".env")
-            ranker = LLMRanker(OpenRouterClient(http, settings.llm, key), context_bytes=settings.llm.context_bytes)
+            ranker = LLMRanker(
+                OpenRouterClient(http, settings.llm, key),
+                context_bytes=settings.llm.context_bytes,
+                titles_only=settings.llm.titles_only,
+            )
         handler = build_handler(settings, settings.index.state_dir / "manifest.json", client, ranker=ranker)
         workers = stack.enter_context(ThreadPoolExecutor(max_workers=settings.server.workers))
         server = grpc.server(workers)
