@@ -38,7 +38,7 @@ HTTP API для подбора фильмов: аккаунты, JWT-автор�
 | [decisions.md](docs/decisions.md) | принятые решения и компромиссы в формате ADR |
 | [observability.md](docs/observability.md) | метрики, Prometheus, Grafana, доступ администратора |
 | [analytics.md](docs/analytics.md) | `search_events`, `movie_events`, retention, SQL-дашборды |
-| [concurrency.md](docs/concurrency.md) | гонки, блокировки, транзакции, graceful shutdown и вопросы для интервью |
+| [concurrency.md](docs/concurrency.md) | гонки, блокировки, транзакции, graceful shutdown и ключевые вопросы эксплуатации |
 | [load-testing.md](docs/load-testing.md) | методика k6, API-only и полный путь, результаты и ограничения |
 | [api.md](docs/api.md) | HTTP API: эндпоинты, ошибки, пагинация, идемпотентность |
 | [auth.md](docs/auth.md) | JWT, refresh-ротация, cookie, CSRF, лимиты |

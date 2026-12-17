@@ -40,7 +40,7 @@
 ## Документация
 
 - Добавлены `backend/docs/analytics.md` — устройство `search_events`/`movie_events`, retention, приватность и Grafana-дашборды.
-- Добавлены `backend/docs/concurrency.md` — HTTP lifecycle, транзакции, блокировки, refresh-ротация, лимиты, RAG и вопросы для технического интервью.
+- Добавлены `backend/docs/concurrency.md` — HTTP lifecycle, транзакции, блокировки, refresh-ротация, лимиты, RAG и ключевые вопросы эксплуатации.
 - Обновлены `architecture.md`, `database.md`, `decisions.md`, `observability.md`, `load-testing.md` и `backend/README.md`; покрытие пересчитано после новых тестов.
 
 ## Запуск и проверка
