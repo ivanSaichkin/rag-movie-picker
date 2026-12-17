@@ -89,3 +89,22 @@ docker compose -f /opt/movie-picker/compose.json up -d --no-deps api
 - `compose.json` сервера пока не версионируется полностью; в репозитории лежит только Caddyfile как документация.
 
 Полный compose с recommender, Qdrant и Caddy — этап 2, после стабилизации этого pipeline.
+
+## Постеры
+
+Caddy обслуживает `GET /posters/{movie_id}.jpg` и `HEAD` из каталога `/srv/movie-picker/posters`. Пример маршрута находится в [Caddyfile](Caddyfile). Корень содержит только статические файлы. Остальные запросы сайта по-прежнему идут в Go. При смене адреса VPS обновите URL в функции `selectCase` в `frontend/app.js`.
+
+Для каждого ID нужен один JPEG. При наличии двух вариантов выбирайте русскую обложку. Например, для подготовленного каталога с одним файлом вида `329865_ru_….jpg` на фильм можно создать жёсткие ссылки в том же разделе диска. Запустите команды из каталога с проверенными изображениями. Для новой версии используйте пустой каталог назначения.
+
+```bash
+set -eu
+install -d -m 0755 /srv/movie-picker/posters
+for file in *_ru_*.jpg *_en_*.jpg; do
+    [ -f "$file" ] || continue
+    id=${file%%_*}
+    case "$id" in ''|0*|*[!0-9]*) exit 1 ;; esac
+    ln "$file" "/srv/movie-picker/posters/$id.jpg"
+done
+```
+
+Перед применением проверьте конфигурацию через `caddy validate --config /opt/movie-picker/Caddyfile --adapter caddyfile`. После применения проверьте JPEG для известного ID, 404 для отсутствующего файла и `/ready`. Обложки кешируются на сутки. Ни переменная окружения в Go, ни подключение каталога к контейнеру API для этого не нужны.

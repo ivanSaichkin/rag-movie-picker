@@ -14,5 +14,16 @@ https://app.example.com {
             profile shortlived
         }
     }
-    reverse_proxy 127.0.0.1:8080
+    @poster path_regexp poster ^/posters/[1-9][0-9]*\.jpg$
+    handle @poster {
+        root * /srv/movie-picker
+        header Cache-Control "public, max-age=86400"
+        file_server
+    }
+    handle /posters/* {
+        respond 404
+    }
+    handle {
+        reverse_proxy 127.0.0.1:8080
+    }
 }
