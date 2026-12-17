@@ -37,6 +37,12 @@
 - Доступ к Grafana остаётся только через SSH-туннель; Postgres-роль имеет только `SELECT` на аналитические таблицы и `user_movies`.
 - Добавлена инструкция по роли и запуску в `deploy/monitoring/README.md`.
 
+## Документация
+
+- Добавлены `backend/docs/analytics.md` — устройство `search_events`/`movie_events`, retention, приватность и Grafana-дашборды.
+- Добавлены `backend/docs/concurrency.md` — HTTP lifecycle, транзакции, блокировки, refresh-ротация, лимиты, RAG и вопросы для технического интервью.
+- Обновлены `architecture.md`, `database.md`, `decisions.md`, `observability.md`, `load-testing.md` и `backend/README.md`; покрытие пересчитано после новых тестов.
+
 ## Запуск и проверка
 
 - Для существующей базы примените миграцию перед запуском новой версии API. В Docker Compose это выполняет сервис `migrate`. При ручном развёртывании выполните `go run ./cmd/migrate up` из `backend/`.

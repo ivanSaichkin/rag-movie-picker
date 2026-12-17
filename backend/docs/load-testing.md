@@ -96,7 +96,7 @@ cd backend
 make coverage
 ```
 
-Даёт **87.3%** покрытия statements: unit + integration (PostgreSQL/testcontainers) + e2e.
+Даёт **85.9%** покрытия statements: unit + integration (PostgreSQL/testcontainers) + e2e.
 
 ## 8. Границы результатов
 

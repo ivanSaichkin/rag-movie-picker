@@ -44,7 +44,7 @@ go run ./cmd/migrate down 1    # откатить один шаг
 
 ## 4. Схема
 
-Схема задана [первой миграцией](../internal/infrastructure/persistence/postgres/migrations/0001_init.up.sql) и [миграцией чатов](../internal/infrastructure/persistence/postgres/migrations/0002_chats.up.sql). Поля `user_id` и `chat_id` каждой подборки вместе ссылаются на чат того же владельца. Старые записи получают отдельный чат с тем же UUID.
+Схема задана миграциями `0001_init`, `0002_chats`, `0003_search_events` и `0004_movie_events`. Поля `user_id` и `chat_id` каждой подборки вместе ссылаются на чат того же владельца. Старые записи получают отдельный чат с тем же UUID. Аналитические таблицы описаны в [analytics.md](analytics.md).
 
 ### `users`
 
@@ -118,6 +118,20 @@ go run ./cmd/migrate down 1    # откатить один шаг
 
 Снимок карточки записывается при первом `PUT` и дальше не обновляется: `ON CONFLICT ... DO UPDATE` меняет только `status`, `liked` и `updated_at`.
 
+### `search_events`
+
+Append-only журнал поисковых событий. Хранит `request_id`, nullable `user_id`, `query`/`query_norm`, фильтры, стратегию и mode, лимит, `result_count`, `result_items` JSONB, `warnings`, `status`/`error_code`, задержки, `history_id` и `source`.
+
+Индексы: `created_at`, `query_norm`, `status`, `result_count`, `user_id`, `request_id`. Записи старше `ANALYTICS_RETENTION_DAYS` удаляет фоновая задача.
+
+### `movie_events`
+
+Append-only журнал изменений личных списков. Хранит `request_id`, nullable `user_id`, `movie_id`, `movie_title`, `operation` (`set`/`delete`), статус и оценку до/после, `created_at`.
+
+Индексы: `created_at`, `(movie_id, created_at)`, `(user_id, created_at)`, `request_id`, `operation`. Retention общий с `search_events` — 90 дней по умолчанию.
+
+Обе таблицы не заменяют `search_history` и `user_movies`: пользовательские таблицы хранят полный снимок и текущее состояние, analytics — компактную историю для статистики.
+
 ## 5. Форматы JSONB
 
 JSONB — самостоятельный контракт хранения, а не HTTP DTO и не доменная модель. Домен не содержит JSON-тегов; преобразование выполняют [history_codec.go](../internal/infrastructure/persistence/postgres/history_codec.go) и [movie_codec.go](../internal/infrastructure/persistence/postgres/movie_codec.go). Поэтому HTTP-контракт можно менять, не переписывая строки, но изменение формата хранения требует отдельной миграции.
@@ -185,7 +199,7 @@ JSONB — самостоятельный контракт хранения, а �
 
 ## 8. Транзакции и конкурентность
 
-Большинство методов репозиториев выполняет один SQL-запрос; сервисы комбинируют вызовы. Исключение — `History.Create`: новый чат (или `SELECT ... FOR UPDATE` существующего) и первый ход сохраняются в одной транзакции `pgx.BeginFunc`. Это не даёт создать чат без хода и сериализует конкурентные добавления/удаление.
+Большинство методов репозиториев выполняет один SQL-запрос; сервисы комбинируют вызовы. Исключение — `History.Create`: новый чат (или `SELECT ... FOR UPDATE` существующего) и первый ход сохраняются в одной транзакции `pgx.BeginFunc`. Это не даёт создать чат без хода и сериализует конкурентные добавления/удаление. Подробный разбор гонок и блокировок — в [concurrency.md](concurrency.md).
 
 Практические следствия:
 

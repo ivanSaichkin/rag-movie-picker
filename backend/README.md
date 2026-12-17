@@ -25,7 +25,8 @@ HTTP API для подбора фильмов: аккаунты, JWT-автор�
 - чаты владельца через `/api/v1/chats`, продолжение через поле `chat_id` в запросе подбора;
 - личные списки `GET/PUT/DELETE /api/v1/my/movies` со снимком карточки из RAG на первой записи;
 - Prometheus-метрики на отдельном listener: HTTP, RAG, PostgreSQL pool, `go_*`/`process_*`;
-- monitoring-стек Prometheus + Grafana с авторизацией и доступом только через SSH-туннель.
+- monitoring-стек Prometheus + Grafana с авторизацией и доступом только через SSH-туннель;
+- аналитика поиска и личных списков в PostgreSQL: `search_events`, `movie_events`, retention 90 дней и SQL-дашборды Grafana.
 
 Каталог, карточки, подбор и первые записи в личные списки обращаются к Python RAG: при недоступном сервисе такие ручки отвечают 503 (каталог может отдаться из кеша), а вход продолжит работать. Фронтенд использует тот же origin, что и API.
 
@@ -36,6 +37,8 @@ HTTP API для подбора фильмов: аккаунты, JWT-автор�
 | [architecture.md](docs/architecture.md) | слои, сборка, жизненный цикл, сценарии, данные, наблюдаемость |
 | [decisions.md](docs/decisions.md) | принятые решения и компромиссы в формате ADR |
 | [observability.md](docs/observability.md) | метрики, Prometheus, Grafana, доступ администратора |
+| [analytics.md](docs/analytics.md) | `search_events`, `movie_events`, retention, SQL-дашборды |
+| [concurrency.md](docs/concurrency.md) | гонки, блокировки, транзакции, graceful shutdown и вопросы для интервью |
 | [load-testing.md](docs/load-testing.md) | методика k6, API-only и полный путь, результаты и ограничения |
 | [api.md](docs/api.md) | HTTP API: эндпоинты, ошибки, пагинация, идемпотентность |
 | [auth.md](docs/auth.md) | JWT, refresh-ротация, cookie, CSRF, лимиты |

@@ -180,7 +180,7 @@ RAG-клиент переводит `NotFound` → `ErrNotFound`, `InvalidArgume
 
 ## 6. Данные
 
-- `users`, `refresh_tokens`, `search_history`, `chats`, `user_movies`;
+- `users`, `refresh_tokens`, `search_history`, `chats`, `user_movies`, `search_events`, `movie_events`;
 - пользовательские запросы всегда фильтруются по `user_id` из токена;
 - JSONB-снимки отделены от домена и HTTP DTO: кодеки лежат в persistence;
 - миграции встроены в бинарник; API их не применяет, это делает отдельный `cmd/migrate` или Compose-сервис;
@@ -248,13 +248,24 @@ Labels ограничены: route — шаблон Gin, method — станда
 make coverage
 ```
 
-Даёт **87.3%** statements: unit + integration + e2e.
+Даёт **85.9%** statements: unit + integration + e2e.
 
 ## 11. Деплой
 
 Образ собирается в CI из `backend/Dockerfile` вместе с `frontend/` и пушится в GHCR. На сервере Compose скачивает образ, выполняет миграции и пересоздаёт API; Caddy завершает TLS, Python-рекомендер работает отдельно. Monitoring-стек запускается отдельным Compose-проектом и не трогает тома API/PostgreSQL/Qdrant. Подробности — в [deploy/vps/README.md](../../deploy/vps/README.md) и [observability.md](observability.md).
 
-## 12. Известные ограничения
+## 12. Аналитика
+
+Аналитика хранится в PostgreSQL отдельно от пользовательских таблиц:
+
+- `search_events` — компактные события поисков: запрос, фильтры, стратегия, mode, результат и ошибки;
+- `movie_events` — переходы статусов и оценок личных списков.
+
+Запись best-effort: аналитика не участвует в транзакции пользовательской операции и не влияет на её результат. Срок хранения задаёт `ANALYTICS_RETENTION_DAYS` (по умолчанию 90 дней). Grafana читает таблицы через read-only роль; SQL-дашборды — `Search Analytics` и `Movie Engagement`.
+
+Подробно — в [analytics.md](analytics.md); конкурентность и блокировки — в [concurrency.md](concurrency.md).
+
+## 13. Известные ограничения
 
 - access-токен не отзывается до истечения срока;
 - лимиты без Redis локальны для экземпляра;

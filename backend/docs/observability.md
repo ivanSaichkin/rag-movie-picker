@@ -140,6 +140,13 @@ ssh -N \
 - PostgreSQL pool;
 - Go goroutines.
 
+SQL-дашборды читают PostgreSQL через read-only роль `analytics_ro`:
+
+- **Search Analytics** — запросы, zero-result, результаты, ошибки, стратегии;
+- **Movie Engagement** — лайки, списки, добавления, конверсия, удаления.
+
+Дашборды и ограничения аналитики — в [analytics.md](analytics.md).
+
 Формула 5xx:
 
 ```promql
@@ -166,7 +173,7 @@ METRICS_ADDR=127.0.0.1:9090
 cd /opt/movie-picker/monitoring
 cp .env.example .env
 chmod 600 .env
-# GRAFANA_ADMIN_PASSWORD
+# задать GRAFANA_ADMIN_PASSWORD и POSTGRES_ANALYTICS_PASSWORD
 docker compose --env-file .env -f compose.yaml up -d
 ```
 
