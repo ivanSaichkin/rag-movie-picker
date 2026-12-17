@@ -40,7 +40,7 @@ class RetrievalPipeline:
         if self._movie_titles is None:
             return self, query
         examples = self._movie_titles.extract(query)
-        if not examples.excluded:
+        if not examples.positive and not examples.excluded:
             return self, query
         return BoundExamples(self, examples), examples.text
 
@@ -112,16 +112,15 @@ class RetrievalPipeline:
             search = self._search_bm25 if sparse else self._search_e5
             lists.append(search(examples.text or "фильм", filters, depth))
 
-        if not examples.excluded:
+        if examples.excluded:
+            lists = [[hit for hit in hits if hit.movie.movie_id not in examples.excluded][:limit] for hits in lists]
+        if len(lists) == 1:
             return lists[0]
-        filtered = [[hit for hit in hits if hit.movie.movie_id not in examples.excluded][:limit] for hits in lists]
-        if len(filtered) == 1:
-            return filtered[0]
 
         # Document similarity and text search have different score scales even within BM25.
         scores: dict[int, float] = {}
         by_id: dict[int, SearchHit] = {}
-        for hits in filtered:
+        for hits in lists:
             for rank, hit in enumerate(hits, 1):
                 key = hit.movie.movie_id
                 scores[key] = scores.get(key, 0.0) + 1 / (self._rrf_k + rank)

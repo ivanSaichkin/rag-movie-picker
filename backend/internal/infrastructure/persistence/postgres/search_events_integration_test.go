@@ -15,7 +15,7 @@ import (
 )
 
 func TestSearchEventsRecordAndRetention(t *testing.T) {
-	_, pool := newTestDatabase(t)
+	dsn, pool := newTestDatabase(t)
 	ctx := context.Background()
 	users := postgres.NewUserRepository(pool)
 	user, err := users.Create(ctx, models.User{
@@ -56,10 +56,20 @@ func TestSearchEventsRecordAndRetention(t *testing.T) {
 
 	guest := event
 	guest.RequestID = "req-analytics-guest"
+	guest.RecommendationID = uuid.NewString()
 	guest.UserID = nil
 	guest.Source = models.SearchEventSourceGuest
 	if err := repo.Record(ctx, guest); err != nil {
 		t.Fatalf("Record(guest) error = %v", err)
+	}
+	if err := repo.Record(ctx, guest); err == nil {
+		t.Fatal("duplicate recommendation ID must be rejected")
+	}
+	if err := postgres.Down(dsn, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := postgres.Up(dsn); err != nil {
+		t.Fatal(err)
 	}
 
 	var (
@@ -106,8 +116,8 @@ func TestSearchEventsRecordAndRetention(t *testing.T) {
 
 	var guestUser *uuid.UUID
 	if err := pool.QueryRow(ctx, `
-		SELECT user_id FROM search_events WHERE request_id = 'req-analytics-guest'
-	`).Scan(&guestUser); err != nil {
+		SELECT user_id FROM search_events WHERE recommendation_id = $1 AND request_id = 'req-analytics-guest'
+	`, guest.RecommendationID).Scan(&guestUser); err != nil {
 		t.Fatalf("read guest event: %v", err)
 	}
 	if guestUser != nil {

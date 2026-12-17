@@ -107,7 +107,8 @@ func TestUpgradeFromMainAnalytics(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			exec(`DROP VIEW movie_activity;
+			exec(`ALTER TABLE search_events DROP COLUMN recommendation_id;
+				DROP VIEW movie_activity;
 				DROP TABLE movie_card_opens, movie_list_changes;
 				DROP INDEX search_history_recommendation_idx;
 				INSERT INTO search_events (request_id, query, query_norm, status, latency_ms, source)

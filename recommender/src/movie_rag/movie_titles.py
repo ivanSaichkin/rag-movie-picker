@@ -137,7 +137,7 @@ class MovieTitles:
     def extract(self, query: str) -> MovieExamples:
         """Resolve complete list items only. An explicit veto wins over a repeated positive ID."""
         if (single := self.resolve(query)) is not None:
-            return MovieExamples("", (single,), frozenset({single}))
+            return MovieExamples("", (single,))
 
         positive: dict[int, None] = {}
         negative: set[int] = set()
@@ -180,8 +180,7 @@ class MovieTitles:
             else:
                 positive[movie_id] = None
 
-        excluded = frozenset(positive.keys() | negative)
-        if not excluded:
+        if not positive and not negative:
             return MovieExamples(query)
         text = re.sub(r"\s+([,.!?;])", r"\1", " ".join(parts))
-        return MovieExamples(text, tuple(key for key in positive if key not in negative), excluded)
+        return MovieExamples(text, tuple(key for key in positive if key not in negative), frozenset(negative))

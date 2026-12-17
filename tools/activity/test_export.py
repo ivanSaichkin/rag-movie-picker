@@ -8,6 +8,52 @@ import pytest
 from export import EVENTS, SHOWS, export
 
 
+def test_join_guest_and_owner_by_recommendation_id(tmp_path):
+    user, guest, owner, empty = (str(uuid4()) for _ in range(4))
+    events = tmp_path / "events.csv"
+    shows = tmp_path / "shows.jsonl"
+    searches = tmp_path / "searches.csv"
+    output = tmp_path / "out"
+    at = "2026-12-17T10:00:00Z"
+    events.write_text(
+        "user_id,request_id,action_index,occurred_at,movie_id,recommendation_id,action,old_status,old_liked,new_status,new_liked\n"
+        f"{user},{uuid4()},1,{at},603,{owner},like,watched,,watched,t\n"
+    )
+    shows.write_text(
+        "\n".join(
+            json.dumps(
+                {
+                    "timestamp": at,
+                    "recommendation_id": key,
+                    "movie_id": 603,
+                    "position": 1,
+                }
+            )
+            for key in [owner, guest]
+        )
+    )
+    searches.write_text(
+        "recommendation_id,request_id,user_id,created_at,source,query,status\n"
+        f'{guest},same,,{at},guest,"космос, время",ok\n'
+        f"{owner},same,{user},{at},authenticated,фантастика,ok\n"
+        f"{empty},same,,{at},guest,пусто,ok\n",
+        encoding="utf-8",
+    )
+    export(events, [shows], output, searches=searches)
+    with duckdb.connect() as db:
+        rows = db.read_parquet(str(output / "*.parquet"))
+        assert rows.count("*").fetchall()[0] == (3,)
+        assert rows.filter("search_source='guest' AND movie_id=603").project(
+            "query, search_user_id, action"
+        ).fetchall()[0] == ("космос, время", None, None)
+        assert rows.filter("action='like'").project(
+            "query, search_user_id::VARCHAR"
+        ).fetchall()[0] == ("фантастика", user)
+        assert rows.filter("movie_id IS NULL").project("query").fetchall()[0] == (
+            "пусто",
+        )
+
+
 def test_midnight_and_replay(tmp_path):
     user, key, other = (str(uuid4()) for _ in range(3))
     events = tmp_path / "events.csv"

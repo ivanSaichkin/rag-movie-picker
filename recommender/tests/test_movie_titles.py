@@ -66,19 +66,20 @@ class SimilarStore:
         self.failed = failed
 
     def search_similar(self, movie_id, *, sparse, filters, limit):
-        assert movie_id == 8066 and limit == 3
+        assert movie_id == 8066 and limit == 2
         assert filters == Filters(year_from=1990)
         if sparse in self.failed:
             raise ConnectionError
         ids = [8066, 1, 2] if sparse else [2, 8066, 1]
-        return [SearchHit(Movie(i, str(i)), 1.0) for i in ids]
+        return [SearchHit(Movie(i, str(i)), 1.0) for i in ids[:limit]]
 
 
 @pytest.mark.parametrize("failed,used", [(set(), "hybrid"), ({True}, "transformer"), ({False}, "bm25")])
-def test_exclusion_before_ranking_even_when_degraded(titles, failed, used):
+def test_named_movie_stays_eligible_even_when_degraded(titles, failed, used):
     pipeline = RetrievalPipeline(None, None, SimilarStore(failed), movie_titles=titles)
     result = pipeline.search("Stay 2005", filters=Filters(year_from=1990), candidate_limit=2, strategy="hybrid")
-    assert {c.movie.movie_id for c in result.candidates} == {1, 2}
+    assert len(result.candidates) == 2
+    assert 8066 in {c.movie.movie_id for c in result.candidates}
     assert result.strategy_used == used
     assert [w.code for w in result.warnings] == ["RETRIEVAL_DEGRADED"] * len(failed)
     if not failed:

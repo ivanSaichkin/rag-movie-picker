@@ -43,12 +43,21 @@ async function run(browser) {
   const owner = await register('owner@example.org');
   await page.goto('/');
   const first = await submit('космос');
+  await page.click('#mode-toggle');
+  await page.locator('.mode-option', { hasText: 'С LLM' }).click();
   const second = await submit('фантастика');
   assert.ok(first && second && first !== second);
+  async function checkExplanation() {
+    const explanation = page.locator('.recommendation .assistant-text');
+    assert.equal(await explanation.innerText(), 'Герои обнаруживают, что привычный мир — симуляция.');
+    assert.equal(await page.locator('.recommendation-details .movie-explanation').count(), 0);
+  }
+  await checkExplanation();
   await page.locator('.filmstrip-frame').first().hover();
   assert.equal(events.length, 0);
   await open(1, second);
   await page.reload();
+  await checkExplanation();
   await open(0, first);
   await open(0, first);
   assert.equal(events.length, 3);

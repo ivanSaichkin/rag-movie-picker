@@ -206,6 +206,47 @@ def test_llm_over_grpc_uses_catalog_card_and_explicit_request_override(index, ch
     assert response.items[0].movie.title == "Film" and not response.items[0].HasField("reason")
 
 
+@pytest.mark.integration
+def test_compact_explanation_and_separate_journals(index, channel_for_handler, tmp_path, monkeypatch):
+    settings, manifest, qdrant = index
+    settings.llm.enabled = True
+    settings.llm.model = "local-test"
+    shows = tmp_path / "impressions.jsonl"
+    rankings = tmp_path / "ranking.jsonl"
+    monkeypatch.setenv("MOVIE_RAG_IMPRESSIONS_PATH", str(shows))
+    monkeypatch.setenv("MOVIE_RAG_RANKING_PATH", str(rankings))
+    explanation = "В центре этих историй — выбор между полётом и возвращением домой."
+
+    def respond(request):
+        packet = json.loads(request.content)
+        assert json.loads(packet["messages"][1]["content"])["candidates"] == [[0, "Film", 2010]]
+        schema = packet["response_format"]["json_schema"]["schema"]
+        assert set(schema["required"]) == {"picks", "explanation"}
+        assert set(schema["$defs"]["TitlePick"]["properties"]) == {"index", "relevance"}
+        content = json.dumps({"picks": [{"index": 0, "relevance": 1}], "explanation": explanation})
+        return httpx.Response(200, json={"choices": [{"message": {"content": content}}], "extra": "secret-key"})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+        ranker = LLMRanker(OpenRouterClient(http, settings.llm, "secret-key"), context_bytes=24000, titles_only=True)
+        stub = channel_for_handler(build_handler(settings, manifest, qdrant, ranker=ranker))
+        request = pb.RecommendRequest(query="films", limit=1, generate_explanations=True)
+        response = stub.Recommend(request, timeout=5)
+        assert response.explanation == explanation and not response.items[0].HasField("reason")
+        stub.InspectRecommendation(request, timeout=5)
+        stub.Recommend(pb.RecommendRequest(query="unmatched"), timeout=5)
+
+    show = json.loads(shows.read_text())
+    raw = rankings.read_text(encoding="utf-8")
+    full, empty = [json.loads(line) for line in raw.splitlines()]
+    assert full["recommendation_id"] == show["recommendation_id"]
+    assert full["llm_candidate_ids"] == full["result_movie_ids"] == [show["movie_id"]]
+    assert full["candidates"][0]["year"] == 2010
+    assert full["llm_calls"][0]["attempts"][0]["http_status"] == 200
+    assert "secret-key" not in raw and "Authorization" not in raw
+    assert "llm_calls" not in show and "query" not in show
+    assert empty["mode"] == "empty" and empty["result_movie_ids"] == []
+
+
 @pytest.mark.model
 @pytest.mark.skipif(os.getenv("RUN_BASELINE_75K") != "1", reason="Requires the private 75k snapshot, Qdrant and cached E5")
 def test_replay_baseline_75k(channel_for_handler):

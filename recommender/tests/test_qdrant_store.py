@@ -68,6 +68,17 @@ def test_no_matches(store):
 
 
 @pytest.mark.parametrize("sparse", [True, False])
+def test_similarity_keeps_the_source_movie_when_allowed(store, sparse):
+    hits = store.search_similar(1, sparse=sparse, filters=Filters(year_to=2015), limit=2)
+    assert {hit.movie.movie_id for hit in hits} == {1, 4}
+
+
+def test_missing_source_vector_is_a_search_failure(store):
+    with pytest.raises(RuntimeError, match="Missing semantic vector"):
+        store.search_similar(999, sparse=False, filters=Filters(), limit=1)
+
+
+@pytest.mark.parametrize("sparse", [True, False])
 def test_similarity_uses_stored_vector_and_filters_before_limit(store, sparse):
     filters = Filters(genre_ids=[20], year_from=2020, year_to=2020, min_rating=8.0)
     hits = store.search_similar(1, sparse=sparse, filters=filters, limit=1)

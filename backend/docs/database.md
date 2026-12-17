@@ -44,7 +44,7 @@ go run ./cmd/migrate down 1    # откатить один шаг
 
 ## 4. Схема
 
-В схеме 6 после `0001_init` и `0002_chats` идут `0003_movie_events`, `0004_list_changes`, `0005_search_events` и `0006_movie_events`. При обновлении с версий 3 и 4 учитываются обе истории миграций. Открытия карточек из ветки рекомендаций переходят в `movie_card_opens`, а существующие `search_events` и `movie_events` из `main` сохраняются. Представление `movie_activity` объединяет открытия и действия из `movie_list_changes`. См. [аналитику](analytics.md) и [совместимость версий](movie-events.md).
+В схеме 7 после `0001_init` и `0002_chats` идут `0003_movie_events`, `0004_list_changes`, `0005_search_events`, `0006_movie_events` и `0007_search_recommendation_id`. При обновлении с версий 3 и 4 учитываются обе истории миграций. Открытия карточек из ветки рекомендаций переходят в `movie_card_opens`, а существующие `search_events` и `movie_events` из `main` сохраняются. Представление `movie_activity` объединяет открытия и действия из `movie_list_changes`. См. [аналитику](analytics.md) и [совместимость версий](movie-events.md).
 
 Поля `user_id` и `chat_id` каждой подборки вместе ссылаются на чат того же владельца. Старые записи получают отдельный чат с тем же UUID.
 
@@ -122,7 +122,7 @@ go run ./cmd/migrate down 1    # откатить один шаг
 
 ### `search_events`
 
-Append-only журнал поисковых событий. Хранит `request_id`, nullable `user_id`, `query`/`query_norm`, фильтры, стратегию и mode, лимит, `result_count`, `result_items` JSONB, `warnings`, `status`/`error_code`, задержки, `history_id` и `source`.
+Append-only журнал поисковых событий. Хранит `request_id`, уникальный ненулевой `recommendation_id` при вызове RAG, nullable `user_id`, `query`/`query_norm`, фильтры, стратегию и mode, лимит, `result_count`, `result_items` JSONB, `warnings`, `status`/`error_code`, задержки, `history_id` и `source`.
 
 Индексы: `created_at`, `query_norm`, `status`, `result_count`, `user_id`, `request_id`. Записи старше `ANALYTICS_RETENTION_DAYS` удаляет фоновая задача.
 
@@ -167,15 +167,15 @@ JSONB — самостоятельный контракт хранения, а �
         "rating": 8.2,
         "vote_count": 24589,
         "overview": "A hacker discovers the truth."
-      },
-      "reason": "Подходит под запрос"
+      }
     }
   ],
+  "explanation": "Герои обнаруживают, что привычный мир — симуляция.",
   "warnings": [{"code": "FEWER_RESULTS", "message": "Найдено меньше фильмов, чем запрошено."}]
 }
 ```
 
-`items` и `warnings` всегда массивы; `reason`, `year`, `rating` опускаются, если значения нет. Тот же формат карточки используется в `movie_snapshot` личных списков.
+`items` и `warnings` всегда массивы. Поля `explanation`, `year`, `rating` опускаются, если значения нет. Старые снимки могут содержать `items[].reason`. Тот же формат карточки используется в `movie_snapshot` личных списков.
 
 ## 6. Владение и изоляция
 

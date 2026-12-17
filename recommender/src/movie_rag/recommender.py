@@ -185,7 +185,7 @@ class Recommender:
             strategy_used=result.strategy_used,
             items=[Recommendation(movie=movies[movie_id]) for movie_id in selected],
             warnings=warnings,
-            explanation=ranking.explanation,
+            explanation=" ".join(ranking.explanation.split()),
             has_matches=has_matches,
         )
 

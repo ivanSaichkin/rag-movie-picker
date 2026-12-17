@@ -41,6 +41,7 @@ type SearchEventItem struct {
 type SearchEvent struct {
 	ID                uuid.UUID
 	RequestID         string
+	RecommendationID  string
 	UserID            *uuid.UUID
 	CreatedAt         time.Time
 	Query             string

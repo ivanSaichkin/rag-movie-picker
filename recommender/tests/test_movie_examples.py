@@ -33,17 +33,19 @@ def titles(tmp_path):
 @pytest.mark.parametrize(
     ("query", "text", "positive", "excluded"),
     [
-        ("по типу: (останься 2005), (остров проклятых), (донни дарко)", "", (1, 3, 4), {1, 3, 4}),
-        ("как Остров проклятых и Донни Дарко без ужасов", "без ужасов", (3, 4), {3, 4}),
-        ("Stay, 2005 / Останься (2005) + Shutter Island", "", (1, 3), {1, 3}),
-        ("«Ты, я и он» и Донни Дарко", "", (7, 4), {7, 4}),
-        ("Оно и Остров проклятых, Останься", "Оно Останься", (3,), {3}),
-        ("комедия как Stay 2005 и «Неведомое», но без ужасов", "комедия и «Неведомое» но без ужасов", (1,), {1}),
-        ("Остров проклятых, не как Stay 2005 и Донни Дарко", "", (3,), {1, 3, 4}),
-        ("Остров проклятых, Донни Дарко, но кроме Shutter Island", "", (4,), {3, 4}),
+        ("Донни Дарко", "", (4,), set()),
+        ("что-то похожее на «Останься» (2005)", "", (1,), set()),
+        ("по типу: (останься 2005), (остров проклятых), (донни дарко)", "", (1, 3, 4), set()),
+        ("как Остров проклятых и Донни Дарко без ужасов", "без ужасов", (3, 4), set()),
+        ("Stay, 2005 / Останься (2005) + Shutter Island", "", (1, 3), set()),
+        ("«Ты, я и он» и Донни Дарко", "", (7, 4), set()),
+        ("Оно и Остров проклятых, Останься", "Оно Останься", (3,), set()),
+        ("комедия как Stay 2005 и «Неведомое», но без ужасов", "комедия и «Неведомое» но без ужасов", (1,), set()),
+        ("Остров проклятых, не как Stay 2005 и Донни Дарко", "", (3,), {1, 4}),
+        ("Остров проклятых, Донни Дарко, но кроме Shutter Island", "", (4,), {3}),
         ("Донни Дарко не предлагать", "", (), {4}),
-        ("как «Остров проклятых», но не мюзикл", "не мюзикл", (3,), {3}),
-        ("смотрел «Донни Дарко» (не вчера)", "смотрел (не вчера)", (4,), {4}),
+        ("как «Остров проклятых», но не мюзикл", "не мюзикл", (3,), set()),
+        ("смотрел «Донни Дарко» (не вчера)", "смотрел (не вчера)", (4,), set()),
     ],
 )
 def test_examples(titles, query, text, positive, excluded):
@@ -62,20 +64,20 @@ def hits(*ids):
 @pytest.mark.parametrize("strategy", ["bm25", "transformer", "hybrid"])
 def test_shared_neighbor_wins_and_repeats_do_not_change_ranks(titles, strategy):
     store = Mock()
-    store.search_similar.side_effect = lambda key, **kwargs: hits(1, 3, 10 if key == 1 else 11, 12)
+    store.search_similar.side_effect = lambda key, **kwargs: hits(key, 12, 10 if key == 1 else 11)
     pipeline = RetrievalPipeline(None, None, store, movie_titles=titles)
     filters = Filters(year_from=2000)
     for query in ["Stay 2005, Остров проклятых", "Stay 2005, Останься 2005, Остров проклятых"]:
         result = pipeline.search(query, filters=filters, candidate_limit=3, strategy=strategy)
-        assert [c.movie.movie_id for c in result.candidates] == [12, 10, 11]
+        assert [c.movie.movie_id for c in result.candidates] == [12, 1, 3]
         assert [c.args[0] for c in store.search_similar.call_args_list] == [1, 3] * (2 if strategy == "hybrid" else 1)
         for call in store.search_similar.call_args_list:
-            assert call.kwargs["filters"] == filters and call.kwargs["limit"] == 5
+            assert call.kwargs["filters"] == filters and call.kwargs["limit"] == 3
         store.reset_mock()
 
 
-@pytest.mark.parametrize(("rerank", "expected"), [(False, [11, 12]), (True, [12, 11])])
-def test_bind_before_exclusions_and_genre_ranking(titles, rerank, expected):
+@pytest.mark.parametrize("rerank", [False, True])
+def test_bind_before_exclusions_and_genre_ranking(titles, rerank):
     store, dense = Mock(), Mock()
     store.search_similar.return_value = hits(1, 3, 4, 10, 12, 11)
     store.search_dense.return_value = hits(4, 10, 12, 11)
@@ -83,8 +85,9 @@ def test_bind_before_exclusions_and_genre_ranking(titles, rerank, expected):
     query = "Посоветуйте комедию как Stay 2005 и Остров проклятых, но не как Донни Дарко, без ужасов"
     settings = SearchSettings(genre_preferences=True, query_preparer=True, movie_titles=True, exclusions=True, rerank=rerank)
     service = Recommender(pipeline, settings, movie_count=100, query_preparer=prepare_query)
-    result = service.recommend(RecommendRequest(query, limit=2, strategy="transformer", disable_llm=True))
-    assert [item.movie.movie_id for item in result.items] == expected
+    result = service.recommend(RecommendRequest(query, limit=4, strategy="transformer", disable_llm=True))
+    # Keep both references (1, 3), exclude the vetoed movie (4) and horror (10).
+    assert [item.movie.movie_id for item in result.items] == [11, 12, 1, 3]
     assert [call.args[0] for call in store.search_similar.call_args_list] == [1, 3]
     dense.encode_query.assert_called_once_with("комедию")
 
@@ -107,7 +110,7 @@ def test_mixed_request_uses_unknown_title_as_text_and_keeps_namesakes(titles):
     settings = SearchSettings(genre_preferences=True, query_preparer=True)
     service = Recommender(pipeline, settings, movie_count=100, query_preparer=prepare_query)
     query = "Посоветуйте как Остров проклятых, Донни Дарко, Останься и «Неизвестный фильм»"
-    result = service.recommend(RecommendRequest(query, limit=2, strategy="transformer", disable_llm=True))
-    assert {item.movie.movie_id for item in result.items} == {1, 2}
+    result = service.recommend(RecommendRequest(query, limit=4, strategy="transformer", disable_llm=True))
+    assert [item.movie.movie_id for item in result.items] == [3, 4, 1, 2]
     assert [call.args[0] for call in store.search_similar.call_args_list] == [3, 4]
     dense.encode_query.assert_called_once_with("Останься и «Неизвестный фильм»")

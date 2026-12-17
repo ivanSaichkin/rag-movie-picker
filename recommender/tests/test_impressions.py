@@ -108,3 +108,21 @@ def test_write_failure_preserves_response(tmp_path, monkeypatch, caplog):
     response = handler.Recommend(pb.RecommendRequest(query="private"), context)
     assert [item.movie.movie_id for item in response.items] == [3, 1]
     assert "Impression write failed" in caplog.text
+
+
+def test_ranking_includes_unselected_candidates_and_failure_is_isolated(tmp_path, monkeypatch, caplog):
+    ranking = tmp_path / "ranking.jsonl"
+    monkeypatch.setenv("MOVIE_RAG_RANKING_PATH", str(ranking))
+    handler, context = run_handler(monkeypatch, tmp_path)
+    request = pb.RecommendRequest(query="private", limit=1, disable_llm=True)
+    handler.Recommend(request, context)
+    (row,) = read_rows(ranking)
+    assert len(row["candidates"]) == 3 and row["result_movie_ids"] == [1]
+    assert row["llm_calls"] == [] and row["candidates"][0]["features"]["retrieval"] == 1
+
+    monkeypatch.setenv("MOVIE_RAG_RANKING_PATH", str(tmp_path))
+    shows = tmp_path / "shows.jsonl"
+    handler, context = run_handler(monkeypatch, shows)
+    response = handler.Recommend(request, context)
+    assert read_rows(shows)[0]["movie_id"] == response.items[0].movie.movie_id
+    assert "Ranking write failed" in caplog.text

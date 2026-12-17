@@ -39,12 +39,12 @@ INSERT INTO search_events (
     request_id, user_id, query, query_norm, filters,
     strategy_requested, strategy_used, mode, limit_requested,
     result_count, result_items, warnings, status, error_code,
-    latency_ms, rag_duration_ms, history_id, source
+    latency_ms, rag_duration_ms, history_id, source, recommendation_id
 ) VALUES (
     $1, $2, $3, $4, $5,
     $6, $7, $8, $9,
     $10, $11, $12, $13, $14,
-    $15, $16, $17, $18
+    $15, $16, $17, $18, $19
 )`
 
 	_, err = r.pool.Exec(ctx, query,
@@ -66,6 +66,7 @@ INSERT INTO search_events (
 		event.RAGDurationMS,
 		event.HistoryID,
 		string(event.Source),
+		nullableString(event.RecommendationID),
 	)
 	if err != nil {
 		return fmt.Errorf("record search event: %w", err)

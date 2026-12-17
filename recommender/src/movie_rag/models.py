@@ -47,7 +47,6 @@ class SearchHit:
 @dataclass
 class Recommendation:
     movie: Movie
-    reason: str | None = None
 
 
 @dataclass

@@ -167,9 +167,11 @@ func TestBackendEndToEnd(t *testing.T) {
 	requireStatus(t, statusCode, http.StatusOK, body)
 
 	var recommendation struct {
-		HistoryID string `json:"history_id"`
-		Mode      string `json:"mode"`
-		Items     []struct {
+		RecommendationID string `json:"recommendation_id"`
+		HistoryID        string `json:"history_id"`
+		Mode             string `json:"mode"`
+		Explanation      string `json:"explanation"`
+		Items            []struct {
 			MovieID int64   `json:"movie_id"`
 			Reason  *string `json:"reason"`
 		} `json:"items"`
@@ -184,8 +186,8 @@ func TestBackendEndToEnd(t *testing.T) {
 	if len(recommendation.Items) != 1 || recommendation.Items[0].MovieID != 603 {
 		t.Fatalf("items = %+v", recommendation.Items)
 	}
-	if recommendation.Items[0].Reason == nil || len(recommendation.Warnings) == 0 {
-		t.Fatalf("reason and warnings must be present: %+v", recommendation)
+	if recommendation.Explanation == "" || recommendation.Items[0].Reason != nil || len(recommendation.Warnings) == 0 {
+		t.Fatalf("expected one shared explanation and warnings: %+v", recommendation)
 	}
 
 	pool, err := pgxpool.New(ctx, dsn)
@@ -200,8 +202,8 @@ func TestBackendEndToEnd(t *testing.T) {
 	if err := pool.QueryRow(ctx, `
 		SELECT count(*), min(status), min(source), min(result_count)
 		FROM search_events
-		WHERE query = 'космос' AND query_norm = 'космос'
-	`).Scan(&eventCount, &eventStatus, &eventSource, &eventResultCount); err != nil {
+		WHERE query = 'космос' AND query_norm = 'космос' AND recommendation_id = $1
+	`, recommendation.RecommendationID).Scan(&eventCount, &eventStatus, &eventSource, &eventResultCount); err != nil {
 		t.Fatalf("read search event: %v", err)
 	}
 	if eventCount != 1 || eventStatus != "ok" || eventSource != "authenticated" || eventResultCount != 1 {
@@ -226,8 +228,9 @@ func TestBackendEndToEnd(t *testing.T) {
 	var historyEntry struct {
 		Query    string `json:"query"`
 		Response struct {
-			Mode  string `json:"mode"`
-			Items []struct {
+			Mode        string `json:"mode"`
+			Explanation string `json:"explanation"`
+			Items       []struct {
 				MovieID int64 `json:"movie_id"`
 			} `json:"items"`
 		} `json:"response"`
@@ -235,6 +238,9 @@ func TestBackendEndToEnd(t *testing.T) {
 	unmarshal(t, body, &historyEntry)
 	if historyEntry.Query != "космос" || historyEntry.Response.Mode != "generated" || len(historyEntry.Response.Items) != 1 {
 		t.Fatalf("history entry = %+v", historyEntry)
+	}
+	if historyEntry.Response.Explanation != recommendation.Explanation {
+		t.Fatalf("history explanation = %q, want %q", historyEntry.Response.Explanation, recommendation.Explanation)
 	}
 
 	statusCode, body = do(t, client, http.MethodPost, baseURL+"/api/v1/recommendations", map[string]any{
@@ -442,15 +448,15 @@ func (fakeRAGServer) Recommend(_ context.Context, request *ragv1.RecommendReques
 	response := &ragv1.RecommendResponse{
 		Mode:         "generated",
 		StrategyUsed: "hybrid",
+		Explanation:  proto.String("Герои обнаруживают, что привычный мир — симуляция."),
 		Items: []*ragv1.Recommendation{{
-			Movie:  &ragv1.Movie{MovieId: 603, Title: "The Matrix"},
-			Reason: proto.String("подходит под запрос"),
+			Movie: &ragv1.Movie{MovieId: 603, Title: "The Matrix"},
 		}},
 		Warnings: []*ragv1.Warning{{Code: "FEWER_RESULTS", Message: "меньше, чем просили"}},
 	}
 	if request.GetDisableLlm() {
 		response.Mode = "retrieval_only"
-		response.Items[0].Reason = nil
+		response.Explanation = nil
 	}
 	return response, nil
 }

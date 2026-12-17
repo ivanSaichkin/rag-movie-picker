@@ -637,13 +637,13 @@ function describeMovie(movie, headingLevel, { explain = false } = {}) {
     element('h' + (headingLevel + 1), '', 'О фильме'),
     element('p', '', movie.overview?.trim() || 'Описание отсутствует.'),
   );
-  content.append(overview);
   const reason = explain && movie.reason?.trim();
   if (reason) {
     const explanation = element('section', 'movie-explanation');
     explanation.append(element('h' + (headingLevel + 1), '', 'Почему в подборке'), element('p', '', reason));
     content.append(explanation);
   }
+  content.append(overview);
   return content;
 }
 

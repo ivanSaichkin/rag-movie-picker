@@ -58,6 +58,8 @@ func (s *Service) RecommendGuest(ctx context.Context, request models.Recommendat
 
 func (s *Service) recommend(ctx context.Context, userID *uuid.UUID, request models.RecommendationRequest) (result models.RecommendationResult, err error) {
 	start := time.Now()
+	// Only an ID minted for this RAG call can link a search to its impressions.
+	request.RecommendationID = ""
 	request.Query = rules.NormalizeQuery(request.Query)
 	if err := rules.ValidateQuery(request.Query); err != nil {
 		return models.RecommendationResult{}, err
@@ -176,6 +178,7 @@ func (s *Service) recordSearchEvent(ctx context.Context, userID *uuid.UUID, requ
 
 	event := models.SearchEvent{
 		RequestID:         requestID,
+		RecommendationID:  request.RecommendationID,
 		UserID:            userID,
 		Query:             request.Query,
 		QueryNorm:         rules.NormalizeQueryForStats(request.Query),

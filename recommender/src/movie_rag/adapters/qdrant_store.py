@@ -97,9 +97,16 @@ class QdrantStore(SearchStore, MovieReader, IndexWriter):
         return self._search(vector, "semantic", filters, limit)
 
     def search_similar(self, movie_id: int, *, sparse: bool, filters: Filters, limit: int) -> list[SearchHit]:
-        return self._search(movie_id, "bm25" if sparse else "semantic", filters, limit)
+        # Qdrant skips the source point for ID queries. Searching by its vector keeps it eligible under the same filters.
+        name = "bm25" if sparse else "semantic"
+        with _qdrant_request():
+            points = self._client.retrieve(self._collection, ids=[movie_id], with_payload=False, with_vectors=[name])
+        vectors = points[0].vector if points else None
+        if not isinstance(vectors, dict) or name not in vectors:
+            raise RuntimeError(f"Missing {name} vector for movie {movie_id}")
+        return self._search(vectors[name], name, filters, limit)
 
-    def _search(self, query: int | DenseVector | models.SparseVector, name: str, filters: Filters, limit: int) -> list[SearchHit]:
+    def _search(self, query: DenseVector | models.SparseVector, name: str, filters: Filters, limit: int) -> list[SearchHit]:
         if limit < 1:
             raise ValueError("Search limit must be positive")
         if isinstance(query, models.SparseVector) and not query.indices:

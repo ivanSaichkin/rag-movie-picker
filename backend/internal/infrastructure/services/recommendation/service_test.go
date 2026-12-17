@@ -419,6 +419,9 @@ func TestRecommendRecordsSearchEvent(t *testing.T) {
 	if event.RequestID != "req-42" || event.UserID == nil || *event.UserID != testUserID {
 		t.Fatalf("event identity = %+v", event)
 	}
+	if uuid.Validate(event.RecommendationID) != nil || event.RecommendationID != result.Response.RecommendationID {
+		t.Fatal("analytics must reference the returned recommendation")
+	}
 	if event.Query != "Космос   и звёзды" || event.QueryNorm != "космос и звёзды" {
 		t.Fatalf("event query = %q / %q", event.Query, event.QueryNorm)
 	}
@@ -447,15 +450,17 @@ func TestRecommendRecordsSearchEvent(t *testing.T) {
 
 func TestRecommendGuestRecordsSearchEvent(t *testing.T) {
 	events := &fakeEvents{}
+	rag := &fakeRAG{response: models.Recommendation{Mode: "retrieval_only"}}
 	service := newServiceWithEvents(
 		&fakeCatalog{catalog: catalogFixture()},
-		&fakeRAG{response: models.Recommendation{Mode: "retrieval_only"}},
+		rag,
 		&fakeHistory{},
 		events,
 	)
 
 	ctx := requestid.WithID(context.Background(), "req-guest")
-	if _, err := service.RecommendGuest(ctx, models.RecommendationRequest{Query: " space "}); err != nil {
+	result, err := service.RecommendGuest(ctx, models.RecommendationRequest{Query: " space "})
+	if err != nil {
 		t.Fatalf("RecommendGuest() error = %v", err)
 	}
 	if len(events.events) != 1 {
@@ -464,6 +469,10 @@ func TestRecommendGuestRecordsSearchEvent(t *testing.T) {
 	event := events.events[0]
 	if event.UserID != nil || event.Source != models.SearchEventSourceGuest {
 		t.Fatalf("guest identity = %+v", event)
+	}
+	id := event.RecommendationID
+	if uuid.Validate(id) != nil || id != rag.request.RecommendationID || id != result.Response.RecommendationID || event.HistoryID != nil {
+		t.Fatal("guest analytics, RPC and response must use one ID without a history entry")
 	}
 	if event.Status != models.SearchEventStatusOK || event.QueryNorm != "space" || event.ResultCount != 0 {
 		t.Fatalf("guest event = %+v", event)
@@ -489,6 +498,9 @@ func TestRecommendRecordsRAGFailure(t *testing.T) {
 	event := events.events[0]
 	if event.Status != models.SearchEventStatusError || event.ErrorCode != "DEPENDENCY_UNAVAILABLE" {
 		t.Fatalf("error event = %+v", event)
+	}
+	if uuid.Validate(event.RecommendationID) != nil {
+		t.Fatal("failed RPC must retain its recommendation ID")
 	}
 	if event.ResultItems == nil || event.Warnings == nil {
 		t.Fatalf("empty result arrays must be non-nil: items=%v warnings=%v", event.ResultItems, event.Warnings)

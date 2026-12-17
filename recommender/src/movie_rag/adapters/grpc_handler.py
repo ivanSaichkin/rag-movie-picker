@@ -3,10 +3,11 @@ import os
 from dataclasses import asdict
 from pathlib import Path
 from time import monotonic
+from uuid import uuid4
 
 import grpc
 
-from movie_rag.adapters.impressions import ImpressionJournal
+from movie_rag.adapters.impressions import ImpressionJournal, RankingJournal
 from movie_rag.adapters.storage import MovieReader
 from movie_rag.diagnostics import Diagnostics
 from movie_rag.models import Filters, RecommendRequest, RecommendResponse
@@ -50,7 +51,11 @@ class RagHandler(rpc.RagServiceServicer):
         self._genre_ids = {genre.id for genre in catalog.genres}
         self._timeout_seconds = timeout_seconds
         path = os.getenv("MOVIE_RAG_IMPRESSIONS_PATH")
+        ranking_path = os.getenv("MOVIE_RAG_RANKING_PATH")
+        if path and ranking_path and Path(path).resolve() == Path(ranking_path).resolve():
+            raise ValueError("Impressions and ranking traces require separate files")
         self._journal = ImpressionJournal(Path(path)) if path else None
+        self._rankings = RankingJournal(Path(ranking_path)) if ranking_path else None
 
     def GetCatalog(self, request: pb.GetCatalogRequest, context: grpc.ServicerContext) -> pb.Catalog:
         return self._catalog
@@ -77,7 +82,7 @@ class RagHandler(rpc.RagServiceServicer):
         started = monotonic()
         request_id = dict(context.invocation_metadata()).get("x-request-id", "")
         self._check_context(context, started)
-        trace = Diagnostics() if self._journal else None
+        trace = Diagnostics() if self._journal or self._rankings else None
         try:
             response = self._recommend(request, context, started, trace)
         except InvalidRecommendationRequest as exc:
@@ -89,20 +94,41 @@ class RagHandler(rpc.RagServiceServicer):
             logger.exception("Recommendation failed, request_id=%r", request_id)
             context.abort(grpc.StatusCode.INTERNAL, "Internal service error")
         self._check_context(context, started)
-        if self._journal and trace and response.items:
+        if trace is not None:
+            trace.timings_ms["rag_total"] = (monotonic() - started) * 1000
+            self._record_journals(request, response, trace, request_id)
+        logger.info("Recommend request_id=%r mode=%s elapsed_ms=%.0f", request_id, response.mode, (monotonic() - started) * 1000)
+        return response
+
+    def _record_journals(
+        self, request: pb.RecommendRequest, response: pb.RecommendResponse, trace: Diagnostics, request_id: str
+    ) -> None:
+        recommendation_id = request.recommendation_id or str(uuid4())
+        movie_ids = [item.movie.movie_id for item in response.items]
+        if self._journal and movie_ids:
             try:
                 self._journal.record(
-                    request.recommendation_id,
+                    recommendation_id,
                     request_from_proto(request),
                     trace,
                     mode=response.mode,
                     strategy=response.strategy_used,
-                    movie_ids=[item.movie.movie_id for item in response.items],
+                    movie_ids=movie_ids,
                 )
             except Exception:
                 logger.exception("Impression write failed, request_id=%r", request_id)
-        logger.info("Recommend request_id=%r mode=%s elapsed_ms=%.0f", request_id, response.mode, (monotonic() - started) * 1000)
-        return response
+        if self._rankings:
+            try:
+                self._rankings.record(
+                    recommendation_id,
+                    trace,
+                    mode=response.mode,
+                    strategy=response.strategy_used,
+                    movie_ids=movie_ids,
+                    warnings=[warning.code for warning in response.warnings],
+                )
+            except Exception:
+                logger.exception("Ranking write failed, request_id=%r", request_id)
 
     def InspectRecommendation(self, request: pb.RecommendRequest, context: grpc.ServicerContext) -> pb.RecommendationInspection:
         started = monotonic()

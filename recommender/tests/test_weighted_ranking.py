@@ -145,10 +145,16 @@ generate_explanations = false
         dense.encode_query.reset_mock()
         second = handler.InspectRecommendation(request, ctx)
         dense.encode_query.assert_not_called()
-        assert {i.movie.movie_id for i in second.diagnostics.candidates} == set(range(4, 10))
+        eligible = {1, 4, 5, 6, 7, 8, 9}
+        assert {i.movie.movie_id for i in second.diagnostics.candidates} == eligible
         request.limit = 7
         response = handler.Recommend(request, ctx)
-        assert len(response.items) == 6
+        assert {i.movie.movie_id for i in response.items} == eligible
+        assert "FEWER_RESULTS" not in [w.code for w in response.warnings]
+
+        request.query = "Посоветуйте кино без ужасов, кроме «Орбита»"
+        response = handler.Recommend(request, ctx)
+        assert {i.movie.movie_id for i in response.items} == eligible - {1}
         assert "FEWER_RESULTS" in [w.code for w in response.warnings]
 
 

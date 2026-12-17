@@ -10,8 +10,8 @@ func TestLatestVersion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LatestVersion() error = %v", err)
 	}
-	if version != 6 {
-		t.Fatalf("LatestVersion() = %d, want 6", version)
+	if version != 7 {
+		t.Fatalf("LatestVersion() = %d, want 7", version)
 	}
 }
 
