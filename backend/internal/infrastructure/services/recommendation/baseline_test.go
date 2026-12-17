@@ -44,7 +44,7 @@ func TestRetrievalOnlyHTTPHistory(t *testing.T) {
 			{Movie: models.MovieCard{MovieID: 2, Title: "A"}},
 		},
 	}}
-	service := recommendation.NewService(&fakeCatalog{catalog: catalogFixture()}, rag, store, slog.Default())
+	service := recommendation.NewService(&fakeCatalog{catalog: catalogFixture()}, rag, store, nil, slog.Default())
 	search := handlers.NewRecommendationHandler(service)
 	issuer := token.NewAccessTokenIssuer(uuid.NewString(), time.Minute)
 	access, _, err := issuer.IssueAccessToken(testUserID)

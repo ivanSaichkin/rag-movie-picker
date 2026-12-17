@@ -79,11 +79,12 @@ async function run(browser) {
   const original = await change(bookmark);
   assert.equal(original['x-recommendation-id'], first);
   const removed = await change(bookmark, 'DELETE');
-  await change(bookmark);
-  const replay = await page.request.delete(moviePath, { headers: {
+  const retryDelete = () => page.request.delete(moviePath, { headers: {
     Authorization: 'Bearer ' + owner, 'Idempotency-Key': removed['idempotency-key'], 'X-Recommendation-ID': first,
   } });
-  assert.equal(replay.status(), 204);
+  assert.equal((await retryDelete()).status(), 204);
+  await change(bookmark);
+  assert.equal((await retryDelete()).status(), 204);
   await change('.recommendation-actions [data-action="mark-watched"]');
   const headers = { Authorization: 'Bearer ' + owner, 'Idempotency-Key': original['idempotency-key'], 'X-Recommendation-ID': first };
   const data = { status: 'want_to_watch' };

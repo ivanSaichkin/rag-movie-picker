@@ -11,9 +11,9 @@ import (
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/rules"
 )
 
-type recordingStore struct{ events []models.MovieEvent }
+type recordingStore struct{ events []models.CardOpenEvent }
 
-func (s *recordingStore) Append(_ context.Context, event models.MovieEvent) error {
+func (s *recordingStore) Append(_ context.Context, event models.CardOpenEvent) error {
 	s.events = append(s.events, event)
 	return nil
 }
@@ -21,13 +21,13 @@ func (s *recordingStore) Append(_ context.Context, event models.MovieEvent) erro
 func TestRecord(t *testing.T) {
 	store := &recordingStore{}
 	service := NewService(store)
-	event := models.MovieEvent{UserID: uuid.New(), EventID: uuid.New(), Action: "card_open", MovieID: 603}
-	for _, invalid := range []func(*models.MovieEvent){
-		func(e *models.MovieEvent) { e.UserID = uuid.Nil },
-		func(e *models.MovieEvent) { e.EventID = uuid.Nil },
-		func(e *models.MovieEvent) { e.Action = "visible" },
-		func(e *models.MovieEvent) { e.MovieID = 0 },
-		func(e *models.MovieEvent) { e.RecommendationID = new(uuid.UUID) },
+	event := models.CardOpenEvent{UserID: uuid.New(), EventID: uuid.New(), Action: "card_open", MovieID: 603}
+	for _, invalid := range []func(*models.CardOpenEvent){
+		func(e *models.CardOpenEvent) { e.UserID = uuid.Nil },
+		func(e *models.CardOpenEvent) { e.EventID = uuid.Nil },
+		func(e *models.CardOpenEvent) { e.Action = "visible" },
+		func(e *models.CardOpenEvent) { e.MovieID = 0 },
+		func(e *models.CardOpenEvent) { e.RecommendationID = new(uuid.UUID) },
 	} {
 		bad := event
 		invalid(&bad)

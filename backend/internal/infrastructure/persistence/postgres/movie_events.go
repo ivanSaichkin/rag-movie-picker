@@ -3,44 +3,64 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/models"
-	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/rules"
+	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/ports"
 )
 
-type MovieEvents struct{ pool *pgxpool.Pool }
+// MovieEvents stores analytics records for likes and watchlists.
+type MovieEvents struct {
+	pool *pgxpool.Pool
+}
 
-func NewMovieEvents(pool *pgxpool.Pool) *MovieEvents { return &MovieEvents{pool: pool} }
+// NewMovieEventRepository builds the analytics repository.
+func NewMovieEventRepository(pool *pgxpool.Pool) *MovieEvents {
+	return &MovieEvents{pool: pool}
+}
 
-// Append checks membership and writes in a single snapshot. A retry never
-// changes the original timestamp or attribution, even after history deletion.
-func (r *MovieEvents) Append(ctx context.Context, event models.MovieEvent) error {
-	const query = `INSERT INTO movie_events (user_id, event_id, action, movie_id, recommendation_id)
- SELECT $1, $2, $3, $4::bigint, $5::uuid
- WHERE $5::uuid IS NULL OR EXISTS (
-    SELECT FROM search_history
-    WHERE user_id = $1 AND response->>'recommendation_id' = $5::uuid::text
-      AND response->'items' @> jsonb_build_array(jsonb_build_object('movie', jsonb_build_object('movie_id', $4::bigint)))
- )
- ON CONFLICT (user_id, event_id) DO NOTHING`
-	result, err := r.pool.Exec(ctx, query, event.UserID, event.EventID, event.Action, event.MovieID, event.RecommendationID)
+// Record inserts one personal-list mutation event.
+func (r *MovieEvents) Record(ctx context.Context, event models.MovieEvent) error {
+	const query = `
+INSERT INTO movie_events (
+    request_id, user_id, movie_id, movie_title, operation,
+    status_before, status_after, liked_before, liked_after
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`
+
+	_, err := r.pool.Exec(ctx, query,
+		event.RequestID,
+		event.UserID,
+		event.MovieID,
+		event.MovieTitle,
+		string(event.Operation),
+		statusValue(event.StatusBefore),
+		statusValue(event.StatusAfter),
+		event.LikedBefore,
+		event.LikedAfter,
+	)
 	if err != nil {
-		return fmt.Errorf("insert movie event: %w", err)
-	}
-	if result.RowsAffected() == 0 {
-		var replay bool
-		err = r.pool.QueryRow(ctx, `SELECT EXISTS (
- SELECT FROM movie_events WHERE user_id=$1 AND event_id=$2 AND action=$3
- AND movie_id=$4 AND recommendation_id IS NOT DISTINCT FROM $5
- )`, event.UserID, event.EventID, event.Action, event.MovieID, event.RecommendationID).Scan(&replay)
-		if err != nil {
-			return fmt.Errorf("check movie event replay: %w", err)
-		}
-		if !replay {
-			return rules.ErrNotFound
-		}
+		return fmt.Errorf("record movie event: %w", err)
 	}
 	return nil
 }
+
+// DeleteBefore removes analytics records older than cutoff.
+func (r *MovieEvents) DeleteBefore(ctx context.Context, cutoff time.Time) (int64, error) {
+	tag, err := r.pool.Exec(ctx, `DELETE FROM movie_events WHERE created_at < $1`, cutoff)
+	if err != nil {
+		return 0, fmt.Errorf("delete old movie events: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
+
+func statusValue(status *models.UserMovieStatus) *string {
+	if status == nil {
+		return nil
+	}
+	value := string(*status)
+	return &value
+}
+
+var _ ports.MovieEventRepository = (*MovieEvents)(nil)

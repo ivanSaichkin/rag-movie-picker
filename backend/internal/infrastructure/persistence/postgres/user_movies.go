@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -12,7 +11,6 @@ import (
 
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/models"
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/ports"
-	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/rules"
 )
 
 // UserMovies stores the personal lists in PostgreSQL.
@@ -69,16 +67,19 @@ func findMovie(ctx context.Context, db movieReader, userID uuid.UUID, movieID in
 		SELECT status, liked, movie_snapshot, updated_at
 		FROM user_movies
 		WHERE user_id = $1 AND movie_id = $2`
+	return scanUserMovie(db.QueryRow(ctx, query, userID, movieID), userID, movieID)
+}
 
+func scanUserMovie(row pgx.Row, userID uuid.UUID, movieID int64) (models.UserMovie, error) {
 	var (
 		status      string
 		liked       *bool
 		rawSnapshot []byte
 		updatedAt   time.Time
 	)
-	err := db.QueryRow(ctx, query, userID, movieID).Scan(&status, &liked, &rawSnapshot, &updatedAt)
+	err := row.Scan(&status, &liked, &rawSnapshot, &updatedAt)
 	if err != nil {
-		return models.UserMovie{}, wrapQueryError("find user movie", err)
+		return models.UserMovie{}, wrapQueryError("read user movie", err)
 	}
 
 	card, err := decodeMovieSnapshot(rawSnapshot)
@@ -96,26 +97,22 @@ func findMovie(ctx context.Context, db movieReader, userID uuid.UUID, movieID in
 	}, nil
 }
 
-// Delete removes the movie from the list and reports whether it existed.
-func (r *UserMovies) Delete(ctx context.Context, userID uuid.UUID, movieID int64) (bool, error) {
-	var deleted bool
+// Delete checks the receipt first so a retry cannot report or remove a later addition.
+func (r *UserMovies) Delete(ctx context.Context, userID uuid.UUID, movieID int64) (*models.UserMovie, error) {
+	var deleted *models.UserMovie
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		replay, err := recordChange(ctx, tx, userID, movieID, models.UserMovieUpdate{})
-		if errors.Is(err, rules.ErrNotFound) {
-			return nil
-		}
-		if err != nil {
+		if err != nil || replay {
 			return err
 		}
-		if replay {
-			deleted = true
-			return nil
-		}
-		tag, err := tx.Exec(ctx, "DELETE FROM user_movies WHERE user_id=$1 AND movie_id=$2", userID, movieID)
+		const query = `
+			DELETE FROM user_movies WHERE user_id=$1 AND movie_id=$2
+			RETURNING status, liked, movie_snapshot, updated_at`
+		movie, err := scanUserMovie(tx.QueryRow(ctx, query, userID, movieID), userID, movieID)
 		if err != nil {
 			return fmt.Errorf("delete user movie: %w", err)
 		}
-		deleted = tag.RowsAffected() > 0
+		deleted = &movie
 		return nil
 	})
 	return deleted, err

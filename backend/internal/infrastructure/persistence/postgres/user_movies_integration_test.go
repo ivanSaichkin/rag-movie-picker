@@ -133,8 +133,8 @@ func TestUserMoviesRepositoryRoundTrip(t *testing.T) {
 	if _, err := repository.Find(ctx, other.ID, 603); !errors.Is(err, rules.ErrNotFound) {
 		t.Fatalf("foreign Find() error = %v, want ErrNotFound", err)
 	}
-	if deleted, err := repository.Delete(ctx, other.ID, 603); err != nil || deleted {
-		t.Fatalf("foreign Delete() = %t, %v", deleted, err)
+	if deleted, err := repository.Delete(ctx, other.ID, 603); !errors.Is(err, rules.ErrNotFound) || deleted != nil {
+		t.Fatalf("foreign Delete() = %v, %v", deleted, err)
 	}
 
 	// The database must keep the rating rule even if the service is bypassed.
@@ -145,15 +145,19 @@ func TestUserMoviesRepositoryRoundTrip(t *testing.T) {
 		t.Fatal("liked without watched must be rejected by the database")
 	}
 
-	deleted, err := repository.Delete(ctx, owner.ID, 603)
-	if err != nil || !deleted {
-		t.Fatalf("Delete() = %t, %v", deleted, err)
+	deleteCtx := models.WithListRequest(ctx, models.ListRequest{ID: uuid.New()})
+	deleted, err := repository.Delete(deleteCtx, owner.ID, 603)
+	if err != nil || deleted == nil || deleted.Movie.Title != original.Title || deleted.Status != models.UserMovieWatched {
+		t.Fatalf("Delete() = %v, %v", deleted, err)
+	}
+	if replay, err := repository.Delete(deleteCtx, owner.ID, 603); err != nil || replay != nil {
+		t.Fatalf("replayed Delete() = %v, %v", replay, err)
 	}
 	if _, err := repository.Find(ctx, owner.ID, 603); !errors.Is(err, rules.ErrNotFound) {
 		t.Fatalf("Find() after delete = %v, want ErrNotFound", err)
 	}
-	if deleted, err := repository.Delete(ctx, owner.ID, 603); err != nil || deleted {
-		t.Fatalf("second Delete() = %t, %v", deleted, err)
+	if deleted, err := repository.Delete(ctx, owner.ID, 603); !errors.Is(err, rules.ErrNotFound) || deleted != nil {
+		t.Fatalf("second Delete() = %v, %v", deleted, err)
 	}
 	if _, err := repository.Find(ctx, owner.ID, 604); err != nil {
 		t.Fatalf("second movie must survive: %v", err)

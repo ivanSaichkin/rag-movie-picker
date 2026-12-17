@@ -13,7 +13,7 @@ import (
 )
 
 type MovieEventRecorder interface {
-	Record(context.Context, models.MovieEvent) error
+	Record(context.Context, models.CardOpenEvent) error
 }
 
 func RecordMovieEvent(service MovieEventRecorder) gin.HandlerFunc {
@@ -32,7 +32,7 @@ func RecordMovieEvent(service MovieEventRecorder) gin.HandlerFunc {
 		if !bindJSON(c, &body) {
 			return
 		}
-		err := service.Record(c.Request.Context(), models.MovieEvent{
+		err := service.Record(c.Request.Context(), models.CardOpenEvent{
 			UserID:           userID,
 			EventID:          body.EventID,
 			Action:           body.Action,

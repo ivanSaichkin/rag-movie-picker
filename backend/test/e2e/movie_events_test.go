@@ -37,7 +37,7 @@ func TestMovieEventsBrowser(t *testing.T) {
  count(*) FILTER (WHERE u.email='owner@example.org' AND e.action='card_open' AND e.movie_id=603 AND e.occurred_at<=now()),
  count(*) FILTER (WHERE h.query='космос'),count(*) FILTER (WHERE h.query='фантастика'),
  count(*) FILTER (WHERE e.recommendation_id IS NULL)
- FROM movie_events e JOIN users u ON u.id=e.user_id
+ FROM movie_card_opens e JOIN users u ON u.id=e.user_id
  LEFT JOIN search_history h ON h.user_id=e.user_id AND h.response->>'recommendation_id'=e.recommendation_id::text`).Scan(&total, &owned, &first, &second, &unknown)
 		if err != nil || total != 5 || owned != 5 || first != 2 || second != 1 || unknown != 2 {
 			t.Fatalf("events total=%d owned=%d first=%d second=%d unknown=%d: %v", total, owned, first, second, unknown, err)
@@ -49,9 +49,18 @@ func TestMovieEventsBrowser(t *testing.T) {
 		if err != nil || actions != "add,remove,add,watched,like,change_rating,clear_rating,dislike,remove" || sourced != 4 {
 			t.Fatalf("actions=%s sourced=%d: %v", actions, sourced, err)
 		}
+		var deletes int
+		err = conn.QueryRow(ctx, "SELECT count(*) FROM movie_events WHERE operation='delete'").Scan(&deletes)
+		if err != nil || deletes != 2 {
+			t.Fatalf("delete events including retries = %d, want 2: %v", deletes, err)
+		}
 	}
 	check()
-	if err := postgres.Down(dsn, 1); err != nil {
+	latest, err := postgres.LatestVersion()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := postgres.Down(dsn, int(latest)-3); err != nil {
 		t.Fatal(err)
 	}
 	testPreviousAPI(t, dsn)

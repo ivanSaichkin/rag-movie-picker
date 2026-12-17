@@ -21,13 +21,20 @@ BEGIN
     END IF;
 END $$;
 
--- A PUT can change both status and rating. Empty arrays are only retry receipts.
-CREATE VIEW movie_activity AS
-SELECT user_id, event_id AS request_id, 0::bigint AS action_index, occurred_at,
-       movie_id, recommendation_id, action, NULL::text AS old_status,
-       NULL::boolean AS old_liked, NULL::text AS new_status, NULL::boolean AS new_liked
-FROM movie_events
-UNION ALL
-SELECT user_id, request_id, action_index, occurred_at, movie_id, recommendation_id,
-       action, old_status, old_liked, new_status, new_liked
-FROM movie_list_changes CROSS JOIN LATERAL unnest(actions) WITH ORDINALITY AS a(action, action_index);
+-- An installation at main's v3 only has search_events. The combined
+-- migration creates the view once its card-open table is available.
+DO $$
+BEGIN
+    IF to_regclass('movie_events') IS NOT NULL THEN
+        -- A PUT can change both status and rating. Empty arrays are only retry receipts.
+        CREATE VIEW movie_activity AS
+        SELECT user_id, event_id AS request_id, 0::bigint AS action_index, occurred_at,
+               movie_id, recommendation_id, action, NULL::text AS old_status,
+               NULL::boolean AS old_liked, NULL::text AS new_status, NULL::boolean AS new_liked
+        FROM movie_events
+        UNION ALL
+        SELECT user_id, request_id, action_index, occurred_at, movie_id, recommendation_id,
+               action, old_status, old_liked, new_status, new_liked
+        FROM movie_list_changes CROSS JOIN LATERAL unnest(actions) WITH ORDINALITY AS a(action, action_index);
+    END IF;
+END $$;

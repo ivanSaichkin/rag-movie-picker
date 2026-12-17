@@ -16,7 +16,8 @@ type UserMovieRepository interface {
 	// an existing record is preserved.
 	Save(ctx context.Context, movie models.UserMovie) (models.UserMovie, error)
 	Find(ctx context.Context, userID uuid.UUID, movieID int64) (models.UserMovie, error)
-	Delete(ctx context.Context, userID uuid.UUID, movieID int64) (bool, error)
+	// Delete returns the removed snapshot, nil on a successful replay, or ErrNotFound for a missing entry.
+	Delete(ctx context.Context, userID uuid.UUID, movieID int64) (*models.UserMovie, error)
 	List(ctx context.Context, userID uuid.UUID, status models.UserMovieStatus, limit, offset int) ([]models.UserMovie, int64, error)
 }
 

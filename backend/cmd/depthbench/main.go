@@ -51,7 +51,7 @@ func main() {
 	}()
 	client := ragclient.NewRAGClient(ragv1.NewRagServiceClient(conn), 30*time.Second)
 	cat := catalog.NewService(client, cache.NewInMemoryCache(), slog.Default())
-	service := recommendation.NewService(cat, client, nil, slog.Default())
+	service := recommendation.NewService(cat, client, nil, nil, slog.Default())
 	gin.SetMode(gin.ReleaseMode)
 	engine := gin.New()
 	engine.POST("/guest", handlers.NewRecommendationHandler(service).RecommendGuest)

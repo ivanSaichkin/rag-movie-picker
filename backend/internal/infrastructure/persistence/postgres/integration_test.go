@@ -72,7 +72,7 @@ func TestMigrationsApplyAndRollback(t *testing.T) {
 		t.Fatalf("version = %d dirty = %t, want %d and clean", version, dirty, latest)
 	}
 
-	for _, table := range []string{"users", "refresh_tokens", "search_history", "user_movies", "chats", "movie_events"} {
+	for _, table := range []string{"users", "refresh_tokens", "search_history", "user_movies", "chats", "search_events", "movie_events", "movie_card_opens", "movie_list_changes", "movie_activity"} {
 		if !tableExists(t, ctx, pool, table) {
 			t.Fatalf("table %q is missing after up", table)
 		}
@@ -94,6 +94,64 @@ func TestMigrationsApplyAndRollback(t *testing.T) {
 	}
 }
 
+func TestUpgradeFromMainAnalytics(t *testing.T) {
+	// Recreate the two analytics-only schemas in isolated test databases.
+	// On main, version 3 had searches and version 4 added list mutations.
+	for _, version := range []int{3, 4} {
+		t.Run(fmt.Sprintf("v%d", version), func(t *testing.T) {
+			dsn, pool := newTestDatabase(t)
+			ctx := t.Context()
+			exec := func(sql string) {
+				t.Helper()
+				if _, err := pool.Exec(ctx, sql); err != nil {
+					t.Fatal(err)
+				}
+			}
+			exec(`DROP VIEW movie_activity;
+				DROP TABLE movie_card_opens, movie_list_changes;
+				DROP INDEX search_history_recommendation_idx;
+				INSERT INTO search_events (request_id, query, query_norm, status, latency_ms, source)
+				VALUES ('search', 'A', 'a', 'ok', 1, 'guest')`)
+			if version == 3 {
+				exec("DROP TABLE movie_events")
+			} else {
+				exec(`INSERT INTO movie_events (request_id, movie_id, movie_title, operation, status_after)
+					VALUES ('list', 603, 'The Matrix', 'set', 'watched')`)
+			}
+			if _, err := pool.Exec(ctx, "UPDATE schema_migrations SET version = $1", version); err != nil {
+				t.Fatal(err)
+			}
+			if err := postgres.Up(dsn); err != nil {
+				t.Fatal(err)
+			}
+			// Every table must survive the return to the pre-merge branch and back.
+			exec(`INSERT INTO users (email, password_hash) VALUES ('owner@example.org', 'hash');
+				INSERT INTO movie_card_opens (user_id, event_id, action, movie_id)
+				SELECT id, gen_random_uuid(), 'card_open', 603 FROM users;
+				INSERT INTO movie_list_changes (user_id, request_id, movie_id, actions)
+				SELECT id, gen_random_uuid(), 603, ARRAY['add'] FROM users`)
+			latest, err := postgres.LatestVersion()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := postgres.Down(dsn, int(latest)-4); err != nil {
+				t.Fatal(err)
+			}
+			if err := postgres.Up(dsn); err != nil {
+				t.Fatal(err)
+			}
+			var searches, mutations, actions int
+			err = pool.QueryRow(ctx, `SELECT
+				(SELECT count(*) FROM search_events WHERE request_id = 'search'),
+				(SELECT count(*) FROM movie_events WHERE request_id = 'list'),
+				(SELECT count(*) FROM movie_activity WHERE movie_id = 603)`).Scan(&searches, &mutations, &actions)
+			if err != nil || searches != 1 || mutations != version-3 || actions != 2 {
+				t.Fatalf("searches=%d mutations=%d actions=%d: %v", searches, mutations, actions, err)
+			}
+		})
+	}
+}
+
 func TestReadinessRequiresCurrentSchema(t *testing.T) {
 	dsn, pool := newTestDatabase(t)
 	ctx := context.Background()
@@ -106,7 +164,11 @@ func TestReadinessRequiresCurrentSchema(t *testing.T) {
 		t.Fatalf("readiness must pass on a migrated database: %v", err)
 	}
 
-	if err := postgres.Down(dsn, 1); err != nil {
+	latest, err := postgres.LatestVersion()
+	if err != nil {
+		t.Fatalf("LatestVersion() error = %v", err)
+	}
+	if err := postgres.Down(dsn, int(latest-1)); err != nil {
 		t.Fatalf("Down() error = %v", err)
 	}
 
@@ -114,7 +176,7 @@ func TestReadinessRequiresCurrentSchema(t *testing.T) {
 	if err == nil {
 		t.Fatal("readiness must fail when migrations are absent")
 	}
-	if !strings.Contains(err.Error(), "schema version 3") {
+	if !strings.Contains(err.Error(), "schema version 1") {
 		t.Fatalf("error %q must report the applied version", err)
 	}
 }

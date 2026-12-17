@@ -32,6 +32,7 @@ const (
 	defaultRateLimitGuestPerMinute   = 10
 	defaultRAGGRPCAddress            = "127.0.0.1:50051"
 	defaultRAGTimeout                = 30 * time.Second
+	defaultAnalyticsRetention        = 90 * 24 * time.Hour
 	minJWTSecretLength               = 32
 	redisDefaultDB                   = 0
 	defaultRedisTimeout              = time.Second
@@ -43,6 +44,7 @@ const (
 	maxArgon2Parallelism      = 16
 	maxRateLimitPerWindow     = 100000
 	maxRAGTimeoutSeconds      = 120
+	maxAnalyticsRetentionDays = 3650
 )
 
 // Argon2Config holds the password hashing cost parameters.
@@ -97,6 +99,7 @@ type Config struct {
 	Redis                  RedisConfig
 	RAGGRPCAddress         string
 	RAGTimeout             time.Duration
+	AnalyticsRetention     time.Duration
 }
 
 // Load reads the configuration from the environment. It contains only the
@@ -122,9 +125,10 @@ func Load() (Config, error) {
 			RefreshPerMinute: defaultRateLimitRefreshPerMinute,
 			GuestPerMinute:   defaultRateLimitGuestPerMinute,
 		},
-		Redis:          RedisConfig{Database: redisDefaultDB, Timeout: defaultRedisTimeout},
-		RAGGRPCAddress: defaultRAGGRPCAddress,
-		RAGTimeout:     defaultRAGTimeout,
+		Redis:              RedisConfig{Database: redisDefaultDB, Timeout: defaultRedisTimeout},
+		RAGGRPCAddress:     defaultRAGGRPCAddress,
+		RAGTimeout:         defaultRAGTimeout,
+		AnalyticsRetention: defaultAnalyticsRetention,
 	}
 
 	if err := loadHTTP(&cfg); err != nil {
@@ -149,6 +153,9 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	if err := loadRAG(&cfg); err != nil {
+		return Config{}, err
+	}
+	if err := loadAnalytics(&cfg); err != nil {
 		return Config{}, err
 	}
 
@@ -337,6 +344,19 @@ func loadRedis(cfg *Config) error {
 		return err
 	}
 	cfg.Redis.Timeout = timeout
+	return nil
+}
+
+func loadAnalytics(cfg *Config) error {
+	raw, ok := os.LookupEnv("ANALYTICS_RETENTION_DAYS")
+	if !ok {
+		return nil
+	}
+	days, err := parseInt("ANALYTICS_RETENTION_DAYS", raw, 1, maxAnalyticsRetentionDays)
+	if err != nil {
+		return err
+	}
+	cfg.AnalyticsRetention = time.Duration(days) * 24 * time.Hour
 	return nil
 }
 
