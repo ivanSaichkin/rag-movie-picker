@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
@@ -44,7 +45,11 @@ func (h *PosterHandler) Get(c *gin.Context) {
 		dto.Abort(c, dto.CodeInternal, "Не удалось открыть постер.")
 		return
 	}
-	defer file.Close()
+	defer func() {
+		if err := file.Close(); err != nil {
+			slog.WarnContext(c.Request.Context(), "Failed to close poster", "movie_id", id, "error", err)
+		}
+	}()
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() {
 		dto.Abort(c, dto.CodeInternal, "Не удалось прочитать постер.")

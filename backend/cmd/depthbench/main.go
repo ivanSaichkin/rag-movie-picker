@@ -4,6 +4,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -40,9 +41,15 @@ func main() {
 	if err != nil || port == 0 {
 		log.Fatal("invalid port")
 	}
+	if err := run(context.Background(), port); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run(ctx context.Context, port uint64) error {
 	conn, err := grpc.NewClient(fmt.Sprintf("127.0.0.1:%d", port), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer func() {
 		if err := conn.Close(); err != nil {
@@ -58,17 +65,15 @@ func main() {
 	input := bufio.NewScanner(os.Stdin)
 	output := json.NewEncoder(os.Stdout)
 	for input.Scan() {
-		req := httptest.NewRequest(http.MethodPost, "/guest", bytes.NewReader(input.Bytes()))
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/guest", bytes.NewReader(input.Bytes()))
 		req.Header.Set("Content-Type", "application/json")
 		response := httptest.NewRecorder()
 		start := time.Now()
 		engine.ServeHTTP(response, req)
 		elapsed := time.Since(start)
 		if err := output.Encode(sample{response.Code, float64(elapsed) / float64(time.Millisecond), response.Body.Bytes()}); err != nil {
-			log.Fatal(err)
+			return err
 		}
 	}
-	if err := input.Err(); err != nil {
-		log.Fatal(err)
-	}
+	return input.Err()
 }

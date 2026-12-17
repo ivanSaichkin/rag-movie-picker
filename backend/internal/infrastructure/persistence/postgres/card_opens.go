@@ -10,8 +10,10 @@ import (
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/domain/rules"
 )
 
+// CardOpens stores authenticated users' movie card opens in PostgreSQL.
 type CardOpens struct{ pool *pgxpool.Pool }
 
+// NewCardOpens uses pool for event storage and recommendation checks.
 func NewCardOpens(pool *pgxpool.Pool) *CardOpens { return &CardOpens{pool: pool} }
 
 // Append checks membership and writes in a single snapshot. A retry never

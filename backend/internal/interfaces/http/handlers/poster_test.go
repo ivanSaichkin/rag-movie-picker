@@ -57,7 +57,8 @@ func TestPosterSelection(t *testing.T) {
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			response := httptest.NewRecorder()
-			engine.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/posters/"+tc.id, nil))
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/posters/"+tc.id, nil)
+			engine.ServeHTTP(response, req)
 			if response.Code != tc.code {
 				t.Fatalf("status = %d, want %d", response.Code, tc.code)
 			}

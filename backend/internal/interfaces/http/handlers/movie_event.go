@@ -12,10 +12,12 @@ import (
 	"github.com/ivanSaichkin/rag-movie-picker/backend/internal/interfaces/http/server/middleware"
 )
 
+// MovieEventRecorder records a card open for an authenticated user.
 type MovieEventRecorder interface {
 	Record(context.Context, models.CardOpenEvent) error
 }
 
+// RecordMovieEvent binds the event to the user identified by the auth middleware.
 func RecordMovieEvent(service MovieEventRecorder) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		userID, ok := middleware.UserIDFrom(c)

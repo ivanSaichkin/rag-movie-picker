@@ -58,7 +58,7 @@ func TestRetrievalOnlyHTTPHistory(t *testing.T) {
 
 	call := func(method, path, body string, target any) {
 		t.Helper()
-		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		if path != "/guest/recommendations" {
 			req.Header.Set("Authorization", "Bearer "+access)
