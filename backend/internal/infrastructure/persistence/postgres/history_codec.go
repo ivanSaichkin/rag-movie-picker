@@ -31,6 +31,7 @@ type storedWarning struct {
 type storedResponse struct {
 	Mode         string          `json:"mode"`
 	StrategyUsed string          `json:"strategy_used"`
+	Explanation  *string         `json:"explanation,omitempty"`
 	Items        []storedItem    `json:"items"`
 	Warnings     []storedWarning `json:"warnings"`
 }
@@ -106,6 +107,7 @@ func storedResponseFromModel(response models.Recommendation) storedResponse {
 	return storedResponse{
 		Mode:         response.Mode,
 		StrategyUsed: response.StrategyUsed,
+		Explanation:  response.Explanation,
 		Items:        items,
 		Warnings:     warnings,
 	}
@@ -128,6 +130,7 @@ func storedResponseToModel(response storedResponse) models.Recommendation {
 	return models.Recommendation{
 		Mode:         response.Mode,
 		StrategyUsed: response.StrategyUsed,
+		Explanation:  response.Explanation,
 		Items:        items,
 		Warnings:     warnings,
 	}

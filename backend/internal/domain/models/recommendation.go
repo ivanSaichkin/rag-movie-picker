@@ -34,6 +34,7 @@ type Warning struct {
 type Recommendation struct {
 	Mode         string
 	StrategyUsed string
+	Explanation  *string
 	Items        []RecommendedMovie
 	Warnings     []Warning
 }

@@ -298,6 +298,7 @@ func TestDeadlineIsAppliedToTheCall(t *testing.T) {
 func TestRecommendMapsRequestAndResponse(t *testing.T) {
 	server := &fakeRAGServer{recommend: &ragv1.RecommendResponse{
 		Mode:         "generated",
+		Explanation:  proto.String("Общий совет"),
 		StrategyUsed: "hybrid",
 		Items: []*ragv1.Recommendation{{
 			Movie:  &ragv1.Movie{MovieId: 603, Title: "The Matrix"},
@@ -333,6 +334,9 @@ func TestRecommendMapsRequestAndResponse(t *testing.T) {
 	}
 	if len(response.Items) != 1 || response.Items[0].Movie.MovieID != 603 {
 		t.Fatalf("items = %+v", response.Items)
+	}
+	if response.Explanation == nil || *response.Explanation != "Общий совет" {
+		t.Fatalf("explanation = %v", response.Explanation)
 	}
 	if response.Items[0].Reason == nil || *response.Items[0].Reason != "подходит под запрос" {
 		t.Fatalf("reason = %v", response.Items[0].Reason)
